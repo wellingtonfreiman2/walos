@@ -16,7 +16,7 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "src"
@@ -135,14 +135,19 @@ def wallpapers(wall: Image.Image) -> None:
     orig = wall.convert("RGB")
     W, H = orig.size
 
+    def sharp(img: Image.Image, percent: int = 55) -> Image.Image:
+        # O original e 1344x756: o upscale para 1920/2560 sem nitidez
+        # ficava estourado/desfocado nas telas de boot e no desktop.
+        return img.filter(ImageFilter.UnsharpMask(radius=2, percent=percent, threshold=2))
+
     # mantem o original e cria um 1920x1080 (upscale suave) para telas grandes
     orig.save(images / f"{W}x{H}.jpg", "JPEG", quality=95, optimize=True)
     if (W, H) != (1920, 1080):
-        orig.resize((1920, 1080), Image.LANCZOS).save(
+        sharp(orig.resize((1920, 1080), Image.LANCZOS), 50).save(
             images / "1920x1080.jpg", "JPEG", quality=93, optimize=True
         )
     if (W, H) != (2560, 1440):
-        orig.resize((2560, 1440), Image.LANCZOS).save(
+        sharp(orig.resize((2560, 1440), Image.LANCZOS), 60).save(
             images / "2560x1440.jpg", "JPEG", quality=92, optimize=True
         )
 
@@ -206,9 +211,10 @@ def plymouth_theme(logo: Image.Image, wall: Image.Image) -> None:
     # "script" upstream do Plymouth e sao versionados como estao.
     theme = AIROOTFS / "usr/share/plymouth/themes/walos"
     theme.mkdir(parents=True, exist_ok=True)
-    wall.convert("RGB").resize((1920, 1080), Image.LANCZOS).save(
-        theme / "background.png", "PNG", optimize=True
-    )
+    fundo = wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    fundo = fundo.filter(ImageFilter.UnsharpMask(radius=2, percent=65, threshold=2))
+    fundo = ImageEnhance.Brightness(fundo).enhance(0.9)
+    fundo.save(theme / "background.png", "PNG", optimize=True)
     write_png(square(logo, 256), theme / "logo.png")
 
 
@@ -237,6 +243,7 @@ def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
     cw = int(orig.size[1] * W / H)  # corte central 4:3
     x0 = (orig.size[0] - cw) // 2
     bg = orig.crop((x0, 0, x0 + cw, orig.size[1])).resize((W, H), Image.LANCZOS)
+    bg = bg.filter(ImageFilter.UnsharpMask(radius=2, percent=55, threshold=2))
     bg = ImageEnhance.Brightness(bg).enhance(0.5).convert("RGBA")
     logo = branco.resize((144, 144), Image.LANCZOS)
     bg.alpha_composite(logo, ((W - 144) // 2, 28))
@@ -248,6 +255,7 @@ def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
     # Fundo escurecido para o menu/logo terem contraste; logo em 256px
     # (tamanho nativo que o componente image do GRUB exibe).
     fundo = wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    fundo = fundo.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
     fundo = ImageEnhance.Brightness(fundo).enhance(0.55)
     logo_grub = branco.resize((256, 256), Image.LANCZOS)
     for base in (

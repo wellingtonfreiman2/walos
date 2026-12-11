@@ -282,6 +282,18 @@ grep -q '_prefetch_store_icons' iso/airootfs/usr/local/bin/walos-store \
     && pass "loja baixa icones reais do catalogo (cache Flathub)" \
     || fail "prefetch de icones reais ausente na loja"
 
+grep -q 'gfxmode=1280x720' iso/grub/grub.cfg \
+    && pass "GRUB com gfxmode fixo (layout previsivel)" \
+    || fail "grub.cfg sem gfxmode fixo"
+
+grep -q 'progress_bar.image = progress_bar.original_image' iso/airootfs/usr/share/plymouth/themes/walos/walos.script \
+    && pass "Plymouth com progress_bar inicializada" \
+    || fail "Plymouth sem inicializar progress_bar.image"
+
+grep -q 'UnsharpMask' tools/make-assets.py \
+    && pass "fundos gerados com nitidez (UnsharpMask)" \
+    || fail "make-assets sem nitidez nos fundos"
+
 [ -f repo/PKGBUILD ] && [ -f repo/build-repo.sh ] \
     && pass "piloto do repositorio [walos] (PKGBUILD + build-repo.sh)" \
     || fail "piloto do repositorio [walos] ausente"

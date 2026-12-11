@@ -1,6 +1,8 @@
 # WalOS - tema do menu de boot (GRUB)
-# Fundo com o papel de parede escurecido, logo do sistema e lista de entradas.
-# Coordenadas em %/px relativas a tela (funciona de 800x600 a 1920x1080).
+# Fundo escurecido (a arte do wallpaper ja traz a logo ao centro),
+# logo pequena no canto e entradas no terco superior. Posicoes em %
+# e tamanhos pequenos para nao invadirem as opcoes em resolucoes
+# baixas (640x480/800x600 ate 1920x1080); o gfxmode e fixado no grub.cfg.
 
 title-text: ""
 desktop-image: "background.png"
@@ -8,16 +10,16 @@ desktop-color: "#10171f"
 terminal-font: "Sans Regular 16"
 
 + image {
-    left = 50%-128
-    top = 4%
-    width = 256
-    height = 256
+    left = 100%-84
+    top = 3%
+    width = 64
+    height = 64
     file = "logo.png"
 }
 
 + label {
     left = 50%-300
-    top = 46%
+    top = 12%
     width = 600
     align = "center"
     font = "Sans Regular 15"
@@ -26,17 +28,17 @@ terminal-font: "Sans Regular 16"
 }
 
 + boot_menu {
-    left = 50%-300
-    top = 50%
-    width = 600
+    left = 50%-320
+    top = 20%
+    width = 640
     item_font = "Sans Regular 18"
     item_color = "#dfe7ef"
-    selected_item_font = "Sans Regular 19"
+    selected_item_font = "Sans Regular 18"
     selected_item_color = "#ffffff"
     selected_item_pixmap_style = "sel_*.png"
-    item_height = 38
-    item_padding = 8
-    item_spacing = 6
+    item_height = 40
+    item_padding = 10
+    item_spacing = 10
 }
 
 + label {
