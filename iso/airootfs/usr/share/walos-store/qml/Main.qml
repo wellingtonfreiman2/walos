@@ -234,6 +234,19 @@ ApplicationWindow {
                     }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Label {
+                        text: "Iniciar com o sistema"
+                        Layout.fillWidth: true
+                    }
+                    Switch {
+                        Component.onCompleted: checked = backend.autostartEnabled()
+                        onToggled: backend.setAutostart(checked)
+                    }
+                }
+
                 Label {
                     text: "Versão 1.0"
                     opacity: 0.6

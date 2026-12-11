@@ -133,6 +133,11 @@ gwenview
 ark
 vlc
 vlc-plugins-all
+firefox
+
+## Jogos (GameMode ja instalado de base, 64 e 32 bits)
+gamemode
+lib32-gamemode
 
 ## Plugins / miniaturas
 kimageformats

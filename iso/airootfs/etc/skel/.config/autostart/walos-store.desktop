@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS Store
+Exec=/usr/local/bin/walos-store
+Icon=walos-logo
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

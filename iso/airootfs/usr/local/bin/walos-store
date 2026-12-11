@@ -362,6 +362,60 @@ def _fallback_icon(meta, section_icon=None):
     return CATEGORY_ICON_FALLBACK
 
 
+def _store_settings_path():
+    return os.path.join(os.path.expanduser("~"), ".config", "walos-store", "settings.ini")
+
+
+def _autostart_path():
+    return os.path.join(os.path.expanduser("~"), ".config", "autostart", "walos-store.desktop")
+
+
+_AUTOSTART_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=WalOS Store
+Exec=/usr/local/bin/walos-store
+Icon=walos-logo
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;
+"""
+
+
+def _autostart_enabled():
+    """Padrão: ligada (a loja abre a cada login, inclusive na primeira
+    sessão como boas-vindas). O usuário pode desligar no botão da
+    barra lateral da loja (`StartWithSystem=false` nas settings)."""
+    try:
+        for line in open(_store_settings_path(), encoding="utf-8", errors="ignore"):
+            line = line.strip()
+            if line.lower().startswith("startwithsystem="):
+                return line.split("=", 1)[1].strip().lower() != "false"
+    except OSError:
+        pass
+    return True
+
+
+def _set_autostart(enabled):
+    enabled = bool(enabled)
+    settings = _store_settings_path()
+    try:
+        os.makedirs(os.path.dirname(settings), exist_ok=True)
+        with open(settings, "w", encoding="utf-8") as fh:
+            fh.write(f"[General]\nStartWithSystem={'true' if enabled else 'false'}\n")
+    except OSError:
+        pass
+    path = _autostart_path()
+    try:
+        if enabled:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(_AUTOSTART_DESKTOP)
+        elif os.path.isfile(path):
+            os.unlink(path)
+    except OSError:
+        pass
+
+
 def _icon_for(candidates, fallback=None):
     """Retorna o CAMINHO do arquivo de ícone (o QML nunca usa image://icon).
 
@@ -741,6 +795,14 @@ class Backend(QObject):
     @pyqtSlot(result=str)
     def appimageApps(self):
         return json.dumps(self._appimage_list(), ensure_ascii=False)
+
+    @pyqtSlot(result=bool)
+    def autostartEnabled(self):
+        return _autostart_enabled()
+
+    @pyqtSlot(bool)
+    def setAutostart(self, enabled):
+        _set_autostart(bool(enabled))
 
     @pyqtSlot(bool, result=str)
     def refreshFlatpak(self, on):

@@ -29,5 +29,29 @@ if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.walos.desktop 2>/dev/null || true
 fi
 
+# Loja: abre ja nesta primeira sessao (boas-vindas) e, por padrao, em
+# todo login. O botao "Iniciar com o sistema" da WalOS Store grava
+# StartWithSystem=false em walos-store/settings.ini para desligar.
+STORE_PREF="${XDG_CONFIG_HOME:-$HOME/.config}/walos-store/settings.ini"
+START_WITH_SYSTEM=true
+if [ -f "$STORE_PREF" ] && grep -qi '^StartWithSystem=false' "$STORE_PREF"; then
+    START_WITH_SYSTEM=false
+fi
+if [ "$START_WITH_SYSTEM" = true ]; then
+    AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+    mkdir -p "$AUTOSTART_DIR"
+    cat > "$AUTOSTART_DIR/walos-store.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=WalOS Store
+Exec=/usr/local/bin/walos-store
+Icon=walos-logo
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;
+EOF
+    nohup /usr/local/bin/walos-store >/dev/null 2>&1 &
+fi
+
 mkdir -p "$(dirname "$MARK")"
 touch "$MARK"

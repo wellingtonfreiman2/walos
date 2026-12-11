@@ -282,6 +282,26 @@ grep -q '_prefetch_store_icons' iso/airootfs/usr/local/bin/walos-store \
     && pass "loja baixa icones reais do catalogo (cache Flathub)" \
     || fail "prefetch de icones reais ausente na loja"
 
+grep -qx 'firefox' iso/packages.x86_64 \
+    && grep -qx 'firefox' iso/airootfs/usr/local/share/walos/pkglist-target.txt \
+    && pass "Firefox instalado por padrao (live e alvo)" \
+    || fail "Firefox ausente das listas de pacotes"
+
+grep -qx 'gamemode' iso/packages.x86_64 \
+    && grep -qx 'lib32-gamemode' iso/packages.x86_64 \
+    && grep -qx 'gamemode' iso/airootfs/usr/local/share/walos/pkglist-target.txt \
+    && pass "GameMode (64/32) instalado por padrao" \
+    || fail "GameMode ausente das listas de pacotes"
+
+[ -f iso/airootfs/etc/skel/.config/autostart/walos-store.desktop ] \
+    && pass "loja com autostart padrao para usuarios novos" \
+    || fail "autostart da loja ausente no skel"
+
+grep -q 'setAutostart' iso/airootfs/usr/local/bin/walos-store \
+    && grep -q 'Iniciar com o sistema' iso/airootfs/usr/share/walos-store/qml/Main.qml \
+    && pass "loja com botao de iniciar com o sistema" \
+    || fail "botao de autostart ausente na loja"
+
 grep -q 'gfxmode=1280x720' iso/grub/grub.cfg \
     && pass "GRUB com gfxmode fixo (layout previsivel)" \
     || fail "grub.cfg sem gfxmode fixo"

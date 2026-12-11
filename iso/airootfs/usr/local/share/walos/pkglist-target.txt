@@ -67,3 +67,8 @@ htop
 nvtop
 inxi
 fastfetch
+
+## Navegador e jogos (ja no live via unpackfs; garante no alvo)
+firefox
+gamemode
+lib32-gamemode

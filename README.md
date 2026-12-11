@@ -36,7 +36,8 @@ WalOS, suporte a **Secure Boot com senha MOK pedida durante a instalação** e u
 - **Tema de ícones Breeze Chameleon Light** (padrão): ícones baseados no Breeze cujas **pastas mudam de cor com o esquema de cores do Plasma** (o “camaleão”), com os símbolos nas pastas; **sem `start-here` próprio** — herdando do `WalOS-Breeze` para o botão do menu continuar com a **logo do WalOS**. `WalOS-Breeze` (Breeze puro) e `Plasma6-Blue` continuam no ISO como alternativas no seletor de temas (ambos também herdando a logo); painel inferior **não flutuante e opaco**. A WalOS Store resolve cada ícone pelo tema atual/`hicolor` e pelo ícone real do Flatpak (cache AppStream/exports, montado uma vez na carga — sem travar a interface), com reserva pela categoria do AppStream, em vez de ícone genérico de pasta; na abertura, a loja baixa para cache (`~/.cache/walos-store/icons`) os ícones reais dos apps do catálogo curado a partir do Flathub, para que programas ainda não instalados (LibreWolf, Falkon, Spotify...) apareçam com o ícone próprio. **AppImage**: dá para instalar pela WalOS Store (seção Instalados → “Instalar AppImage...”, copia para `~/Applications` e registra no menu) ou pelo helper `walos-appimage-install`; o suporte FUSE vem do pacote `fuse2`.
 - **Central de Jogos** (`walos-gaming-setup`): Steam, Lutris, GameMode,
   MangoHud, Goverlay, Wine CachyOS, Vulkan, gamescope, Heroic, Faugus,
-  ProtonUp-Qt, `scx-scheds`, ananicy, zram e monitoramento.
+  ProtonUp-Qt, `scx-scheds`, ananicy, zram e monitoramento. O **GameMode
+  (64 e 32 bits)** e o **Firefox** já vêm instalados por padrão.
 - **WalOS Update**: aplicativo para atualizar o sistema pelos repositórios (Arch + CachyOS/v3) com confirmação em diálogo; o hook `walos-sign` reassina kernel/GRUB para o Secure Boot após as atualizações.
 - **Ajustes de desempenho**: `cachyos-settings`, `ananicy-cpp`,
   `cachyos-ananicy-rules`, `scx-scheds`, `zram-generator`, `irqbalance`,
@@ -198,7 +199,11 @@ Ou use o **Ventoy**, **balenaEtcher** ou **GNOME Disks**. O ISO é híbrido
 
 - O SDDM mostra o tema WalOS.
 - No primeiro login, o script `walos-first-login` aplica o Look-and-Feel,
-  o wallpaper e o tema de ícones (uma única vez por usuário).
+  o wallpaper e o tema de ícones (uma única vez por usuário) e **abre a
+  WalOS Store em boas-vindas**. A loja também abre a cada login por
+  padrão — o interruptor **“Iniciar com o sistema”** na barra lateral
+  da loja desliga isso (grava `StartWithSystem=false` e remove o
+  autostart; religar o botão reativa).
 - O tema padrão é o Breeze claro (`BreezeLight`) com o logo do WalOS no menu.
 
 ### Central de Jogos
