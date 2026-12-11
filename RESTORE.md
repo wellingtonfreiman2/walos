@@ -69,6 +69,53 @@ atual) sem perder o projeto nem a capacidade de assinar updates.
    é a mesma, e o próximo `pacman -Syu` deles busca o `[walos]`
    online (`https://wellingtonfreiman2.github.io/walos/`).
 
+## Comandos rápidos (copia e cola)
+
+Depois de instalar o WalOS (pendrive do backup montado em `/media/wellington/<PENDRIVE>`):
+
+```bash
+# 1. Restaurar a chave de assinatura do [walos]
+mkdir -p ~/.gnupg && chmod 700 ~/.gnupg
+gpg --import /media/wellington/<PENDRIVE>/backup-walos/chave-privada.asc
+gpg --list-secret-keys   # conferir: WalOS Repository <repo@walos.local>
+
+# 2. Ferramentas + GitHub + projeto
+sudo pacman -S git gh docker
+gh auth login
+git clone https://github.com/wellingtonfreiman2/walos.git ~/walos
+cd ~/walos
+
+# 3. Docker para os builds (relogar na sessao apos o usermod)
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
+
+# 4. Reconstruir artefatos do repo e a ISO
+./repo/build-repo.sh
+CLEAN=1 ./build-docker.sh
+ls -lh out/
+```
+
+Rotina do dia a dia (editar → commitar → subir → gerar ISO de teste):
+
+```bash
+cd ~/walos
+git add -A
+git commit -m "mensagem da mudanca"
+git push origin main
+CLEAN=1 ./build-docker.sh    # ISO nova em ~/walos/out/
+```
+
+Publicar update no repositório `[walos]` online (depois de mudar um pacote):
+
+```bash
+cd ~/walos && ./repo/build-repo.sh
+rm -rf /tmp/walos-pages && mkdir -p /tmp/walos-pages
+git clone -b gh-pages https://github.com/wellingtonfreiman2/walos.git /tmp/walos-pages
+cp ~/walos/repo/walos.db.tar.gz* ~/walos/repo/walos.files.tar.gz* ~/walos/repo/walos-icons-*.pkg.tar.zst* /tmp/walos-pages/
+cd /tmp/walos-pages && git add -A && git commit -m "repo: update walos-icons" && git push origin gh-pages
+cd ~/walos
+```
+
 ## Se a chave privada for perdida
 
 Não há recuperação: é preciso gerar uma chave nova, publicar a
