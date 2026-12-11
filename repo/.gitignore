@@ -2,5 +2,7 @@
 /src/
 /pkg/
 *.pkg.tar.zst
+walos.db
 walos.db.tar.gz*
+walos.files
 walos.files.tar.gz*
