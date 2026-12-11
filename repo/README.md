@@ -14,13 +14,33 @@ WalOS começando pelo pacote de **ícones** (`walos-icons`).
   `walos.files.tar.gz` nesta pasta (não versionados).
 - Na hora de gerar a ISO, o `build.sh` copia esses artefatos para
   `iso/airootfs/usr/share/walos/repo/` **se eles existirem**, e o
-  `customize_airootfs.sh` registra a seção `[walos]`
-  (`Server = file:///usr/share/walos/repo`, `SigLevel = Never`
-  **somente neste piloto**) no `pacman.conf` do sistema.
+  `customize_airootfs.sh` registra a seção `[walos]` no
+  `pacman.conf` do sistema **somente se o banco estiver lá**.
 - Os temas continuam embutidos no airootfs como antes (o ISO segue
-  bootando igual); o repositório local serve para provar o canal:
-  no sistema instalado, `sudo pacman -S walos-icons` deve funcionar
-  offline a partir de `/usr/share/walos/repo`.
+  bootando igual); o repositório serve para updates pós-instalação:
+  no sistema instalado, `sudo pacman -Syu` busca o `[walos]` online
+  (e cai para a cópia local embutida se estiver offline).
+
+## Publicação online (GitHub Pages, assinado)
+
+- Chave GPG do repositório: `WalOS Repository <repo@walos.local>`
+  (ed25519, gerada localmente — **a chave privada fica só em
+  `~/.gnupg` desta máquina; faça backup dela e do certificado de
+  revogação**, sem backup não há como assinar updates futuros).
+  A chave **pública** está no ISO em
+  `/usr/share/walos/repo-key.asc` e é importada no keyring do pacman
+  pelo `customize_airootfs.sh` (`SigLevel = Required`).
+- Os artefatos assinados são publicados na branch **`gh-pages`**,
+  servida em `https://wellingtonfreiman2.github.io/walos/`:
+  `walos.db.tar.gz(.sig)`, `walos.files.tar.gz(.sig)` e
+  `walos-icons-*.pkg.tar.zst(.sig)`.
+- O `build-repo.sh` detecta a chave local (monta `~/.gnupg` no
+  container) e roda `makepkg --sign` + `repo-add --sign`
+  automaticamente; sem chave, gera sem assinatura (o repo online
+  não aceita — precisa republicar).
+- Para publicar uma versão nova: rode `./repo/build-repo.sh`, copie
+  os artefatos de `repo/` para um worktree da branch `gh-pages`,
+  commite e dê push em `gh-pages`.
 
 ## Uso
 
@@ -30,11 +50,9 @@ cd ~/walos
 CLEAN=1 ./build-docker.sh     # ISO já com o [walos] embutido
 ```
 
-## Próximos passos (fora do piloto)
+## Próximos passos
 
-- Assinar o repositório (chave GPG do WalOS, `SigLevel = Required`
-  com a chave pública no ISO) e remover o `SigLevel = Never`
 - Mover os temas do airootfs para o pacote e instalar via
   `packages.x86_64` a partir do `[walos]` no build (adeus duplicação)
-- Publicar o repo num servidor (`Server = https://...`) para updates
-  pós-instalação, e adicionar os próximos pacotes WalOS ao canal
+- Adicionar os próximos pacotes WalOS ao canal (scripts, temas,
+  wallpapers) e automatizar a publicação da `gh-pages` no build-repo

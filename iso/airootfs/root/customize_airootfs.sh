@@ -129,13 +129,19 @@ rm -rf /root/icon-themes
 #     (copiado pelo build.sh a partir de repo/).
 # --------------------------------------------------------------------------
 if [ -f /usr/share/walos/repo/walos.db.tar.gz ]; then
-    log "Registrando repositorio local [walos] (piloto)..."
+    log "Registrando repositorio [walos] (online assinado, arquivo local de reserva)..."
+    if [ -f /usr/share/walos/repo-key.asc ]; then
+        pacman-key --add /usr/share/walos/repo-key.asc >/dev/null 2>&1 || true
+        WALOS_FPR="$(gpg --show-keys --with-colons /usr/share/walos/repo-key.asc 2>/dev/null | awk -F: '/^fpr/{print $10; exit}')"
+        [ -n "$WALOS_FPR" ] && pacman-key --lsign-key "$WALOS_FPR" >/dev/null 2>&1 || true
+    fi
     cat >> /etc/pacman.conf <<'EOF'
 
-# WalOS (piloto local, sem assinatura por enquanto)
+# WalOS (online assinado; arquivo local embutido na ISO como reserva)
 [walos]
+Server = https://wellingtonfreiman2.github.io/walos/
 Server = file:///usr/share/walos/repo
-SigLevel = Never
+SigLevel = Required
 EOF
 fi
 

@@ -18,16 +18,26 @@ command -v "$DOCKER" >/dev/null 2>&1 || {
     exit 1
 }
 
+# Se existir chave GPG local, monta o keyring no container para
+# assinar pacote (makepkg --sign) e banco (repo-add --sign).
+GNUPG_MOUNT=()
+if [ -d "$HOME/.gnupg" ]; then
+    GNUPG_MOUNT=(-v "$HOME/.gnupg:/home/builder/.gnupg")
+fi
+
 # shellcheck disable=SC2086
 "$DOCKER" run --rm $TTY --hostname walos-repo \
     -v "$PROJECT_DIR:/walos" -w /walos/repo \
+    "${GNUPG_MOUNT[@]+"${GNUPG_MOUNT[@]}"}" \
     archlinux:latest bash -lc '
         set -euo pipefail
         pacman -Sy --noconfirm sudo base-devel pacman-contrib hicolor-icon-theme >/dev/null
         id builder >/dev/null 2>&1 || useradd -m -u 1000 builder
         echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
-        su builder -c "cd /walos/repo && makepkg --noconfirm --clean"
-        su builder -c "cd /walos/repo && repo-add walos.db.tar.gz walos-icons-*.pkg.tar.zst"
+        SIGN=""
+        if gpg --list-secret-keys 2>/dev/null | grep -q "^sec"; then SIGN="--sign"; fi
+        su builder -c "cd /walos/repo && makepkg --noconfirm --clean $SIGN"
+        su builder -c "cd /walos/repo && repo-add $SIGN walos.db.tar.gz walos-icons-*.pkg.tar.zst"
         ls -lh /walos/repo/*.pkg.tar.zst /walos/repo/walos.db.tar.gz
     '
 

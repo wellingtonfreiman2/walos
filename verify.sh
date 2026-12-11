@@ -290,6 +290,15 @@ grep -q 'file:///usr/share/walos/repo' iso/airootfs/root/customize_airootfs.sh \
     && pass "customize registra [walos] condicional ao banco local" \
     || fail "registro do [walos] ausente no customize"
 
+grep -q 'wellingtonfreiman2.github.io/walos' iso/airootfs/root/customize_airootfs.sh \
+    && grep -q 'SigLevel = Required' iso/airootfs/root/customize_airootfs.sh \
+    && pass "[walos] online assinado (https + SigLevel Required)" \
+    || fail "[walos] online/assinado ausente no customize"
+
+[ -f iso/airootfs/usr/share/walos/repo-key.asc ] \
+    && pass "chave publica do repo [walos] no ISO" \
+    || fail "chave publica do repo [walos] ausente"
+
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
     && pass "painel opaco e nao flutuante" \
     || fail "painel opaco/nao flutuante ausente no layout"
