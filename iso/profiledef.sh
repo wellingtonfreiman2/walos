@@ -38,6 +38,7 @@ file_permissions=(
   ["/usr/local/bin/walos-installer-launcher"]="0:0:755"
   ["/usr/local/bin/walos-cleanup"]="0:0:755"
   ["/usr/local/bin/walos-about-info"]="0:0:755"
+  ["/usr/local/bin/walos-update"]="0:0:755"
   ["/root/customize_airootfs.sh"]="0:0:755"
   ["/etc/sudoers.d/10-walos-live"]="0:0:440"
 )

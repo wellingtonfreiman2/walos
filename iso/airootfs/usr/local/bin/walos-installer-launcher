@@ -6,8 +6,10 @@ set -euo pipefail
 [ -f /etc/walos/live-media ] || [ -d /run/archiso ] || exit 0
 
 # --------------------------------------------------------------------------
-# Senha MOK (Secure Boot) - pedida antes de abrir o instalador, para que o
-# dialogo apareca na sessao do usuario (e nao como root no fim da instalacao).
+# Senha MOK (Secure Boot) - pedida aqui, logo apos o usuario iniciar o
+# instalador (icone Instalar o WalOS), para aparecer na sessao do usuario
+# (e nao como root no fim da instalacao). O instalador NAO inicia sozinho
+# no boot do live: o live nao deve pedir senha nenhuma ao entrar.
 # A senha e usada pelo passo walos-secureboot; se o usuario cancelar, o
 # instalador ainda pergunta no final e, em ultimo caso, gera uma aleatoria.
 # --------------------------------------------------------------------------

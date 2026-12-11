@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS Update
+Name[pt_BR]=WalOS Update
+GenericName=Atualizador do sistema
+GenericName[pt_BR]=Atualizador do sistema
+Comment=Atualiza o WalOS pelos repositorios Arch e CachyOS
+Comment[pt_BR]=Atualiza o WalOS pelos repositorios Arch e CachyOS
+Exec=/usr/local/bin/walos-update
+Icon=system-software-update
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true

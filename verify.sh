@@ -74,6 +74,8 @@ REQUIRED=(
     assets/src/logo-menu.png
     iso/airootfs/etc/xdg/kcm-about-distrorc
     iso/airootfs/usr/local/bin/walos-about-info
+    iso/airootfs/usr/local/bin/walos-update
+    iso/airootfs/usr/share/applications/walos-update.desktop
 )
 for f in "${REQUIRED[@]}"; do
     [ -e "$f" ] && pass "$f" || fail "faltando: $f"
@@ -247,6 +249,16 @@ grep -q '^VERSION_ID="1.0"$' iso/airootfs/etc/os-release \
 grep -q 'Wellington Freiman' iso/airootfs/usr/local/bin/walos-about-info \
     && pass "credito Desenvolvido por no Sobre o sistema" \
     || fail "credito do desenvolvedor ausente no walos-about-info"
+
+grep -q 'pacman -Syu' iso/airootfs/usr/local/bin/walos-update \
+    && pass "WalOS Update atualiza via pacman -Syu" \
+    || fail "WalOS Update sem pacman -Syu"
+
+if [ ! -e iso/airootfs/etc/xdg/autostart/walos-live-installer.desktop ]; then
+    pass "instalador sem autostart no live (sem pedido de senha MOK ao entrar)"
+else
+    fail "autostart do instalador presente no live (MOK seria pedida ao entrar)"
+fi
 
 # --------------------------------------------------------------------------
 section "shellcheck"

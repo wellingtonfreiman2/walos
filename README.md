@@ -37,6 +37,7 @@ WalOS, suporte a **Secure Boot com senha MOK pedida durante a instalação** e u
 - **Central de Jogos** (`walos-gaming-setup`): Steam, Lutris, GameMode,
   MangoHud, Goverlay, Wine CachyOS, Vulkan, gamescope, Heroic, Faugus,
   ProtonUp-Qt, `scx-scheds`, ananicy, zram e monitoramento.
+- **WalOS Update**: aplicativo para atualizar o sistema pelos repositórios (Arch + CachyOS/v3) com confirmação em diálogo; o hook `walos-sign` reassina kernel/GRUB para o Secure Boot após as atualizações.
 - **Ajustes de desempenho**: `cachyos-settings`, `ananicy-cpp`,
   `cachyos-ananicy-rules`, `scx-scheds`, `zram-generator`, `irqbalance`,
   `power-profiles-daemon`, `vm.max_map_count` alto para jogos.
@@ -161,8 +162,10 @@ Ou use o **Ventoy**, **balenaEtcher** ou **GNOME Disks**. O ISO é híbrido
 
 1. Entre na UEFI e **desligue o Secure Boot** (a mídia live não é assinada).
 2. Dê boot pelo pendrive e escolha **WalOS Live (instalador)**.
-3. O SDDM faz autologin no usuário `walos` e o Calamares abre sozinho
-   (ou use o ícone **Instalar o WalOS**).
+3. O SDDM faz autologin no usuário `walos` direto na área de trabalho
+   (o instalador **não** abre sozinho nem pede senha ao entrar). Para
+   instalar, clique no ícone **Instalar o WalOS** — a senha MOK é pedida
+   nesse momento, antes de o Calamares abrir.
 4. Escolha idioma (pt_BR), teclado ABNT2, disco e usuário.
 5. Quando solicitado, **defina a senha MOK** (mínimo 6 caracteres). Ela será
    pedida uma única vez no próximo boot, na tela azul do MokManager.
