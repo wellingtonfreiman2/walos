@@ -24,6 +24,7 @@ AIROOTFS = ROOT / "iso" / "airootfs"
 
 LOGO_SRC = SRC / "logo.png"          # logo principal (branding/SDDM/Calamares)
 MENU_SRC = SRC / "logo-menu.png"     # logo do menu do KDE (fundo branco)
+ABOUT_SRC = SRC / "logo-about.jpg"   # logo grande do Sobre o sistema (fundo branco)
 WALL_SRC = SRC / "wallpaper.jpg"     # papel de parede
 
 SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512]
@@ -46,22 +47,36 @@ def write_png(img: Image.Image, path: Path) -> None:
     img.save(path, "PNG", optimize=True)
 
 
-def menu_master(path: Path) -> Image.Image:
-    """Logo do menu: fundo branco vira transparencia, recorta no conteudo
-    (a arte antiga ocupava so ~55% do canvas e ficava pequena no menu)
-    e centraliza com respiro em um canvas quadrado 1024x1024."""
-    img = Image.open(path).convert("RGB")
+def _white_to_alpha(img: Image.Image) -> Image.Image:
+    """Fundo (quase) branco vira transparencia; o resto fica opaco."""
     darkest = ImageChops.darker(ImageChops.darker(img.getchannel("R"), img.getchannel("G")), img.getchannel("B"))
     alpha = darkest.point(lambda v: 0 if v > 242 else min(255, (255 - v) * 2))
     rgba = img.convert("RGBA")
     rgba.putalpha(alpha)
-    bbox = alpha.getbbox()
+    return rgba
+
+
+def _crop_pad_square(rgba: Image.Image, size: int, pad: float = 0.06) -> Image.Image:
+    bbox = rgba.getchannel("A").getbbox()
     if bbox:
         rgba = rgba.crop(bbox)
-    side = int(max(rgba.size) * 1.16) + 1
+    side = int(max(rgba.size) * (1 + 2 * pad)) + 1
     canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     canvas.paste(rgba, ((side - rgba.size[0]) // 2, (side - rgba.size[1]) // 2), rgba)
-    return canvas.resize((1024, 1024), Image.LANCZOS)
+    return canvas.resize((size, size), Image.LANCZOS)
+
+
+def about_logo() -> None:
+    # Logo exibida em Configuracoes > Sobre o sistema (kcm-about-distrorc LogoPath)
+    rgba = _white_to_alpha(Image.open(ABOUT_SRC).convert("RGB"))
+    write_png(_crop_pad_square(rgba, 512), AIROOTFS / "usr/share/walos/about-logo.png")
+
+def menu_master(path: Path) -> Image.Image:
+    """Logo do menu: fundo branco vira transparencia, recorta no conteudo
+    (a arte antiga ocupava so ~55% do canvas e ficava pequena no menu)
+    e centraliza com respiro em um canvas quadrado 1024x1024."""
+    rgba = _white_to_alpha(Image.open(path).convert("RGB"))
+    return _crop_pad_square(rgba, 1024, pad=0.08)
 
 
 def white_on_alpha(img: Image.Image) -> Image.Image:
@@ -280,7 +295,7 @@ def installer_icon(logo: Image.Image) -> None:
 
 
 def main() -> None:
-    for p in (LOGO_SRC, MENU_SRC, WALL_SRC):
+    for p in (LOGO_SRC, MENU_SRC, ABOUT_SRC, WALL_SRC):
         if not p.exists():
             raise SystemExit(f"asset ausente: {p}")
 
@@ -295,6 +310,7 @@ def main() -> None:
     sddm_theme(logo, wall)
     plymouth_theme(logo, wall)
     splash_screen(menu)
+    about_logo()
     boot_menu_assets(menu, wall)
     store_assets(menu)
     installer_icon(logo)

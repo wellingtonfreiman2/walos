@@ -74,6 +74,8 @@ REQUIRED=(
     assets/src/logo-menu.png
     iso/airootfs/etc/xdg/kcm-about-distrorc
     iso/airootfs/usr/local/bin/walos-about-info
+    iso/airootfs/usr/share/walos/about-logo.png
+    assets/src/logo-about.jpg
     iso/airootfs/usr/local/bin/walos-update
     iso/airootfs/usr/share/applications/walos-update.desktop
     iso/airootfs/usr/local/bin/walos-store
@@ -256,6 +258,14 @@ grep -q '^VERSION_ID="1.0"$' iso/airootfs/etc/os-release \
 grep -q 'Wellington Freiman' iso/airootfs/usr/local/bin/walos-about-info \
     && pass "credito Desenvolvido por no Sobre o sistema" \
     || fail "credito do desenvolvedor ausente no walos-about-info"
+
+grep -q 'LogoPath=/usr/share/walos/about-logo.png' iso/airootfs/etc/xdg/kcm-about-distrorc \
+    && pass "logo personalizada no Sobre o sistema" \
+    || fail "LogoPath ausente no kcm-about-distrorc"
+
+grep -q '_loc_elem(comp, "description")' iso/airootfs/usr/local/bin/walos-store \
+    && pass "loja prefere descricao pt_BR do AppStream" \
+    || fail "loja nao localiza a descricao do AppStream"
 
 grep -q 'pacman -Syu' iso/airootfs/usr/local/bin/walos-update \
     && pass "WalOS Update atualiza via pacman -Syu" \

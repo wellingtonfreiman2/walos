@@ -158,17 +158,22 @@ def _clean_desc(elem):
     return text or " ".join(elem.itertext()).strip()
 
 
-def _loc_text(comp, tag):
-    """Texto localizado do AppStream: prefere pt_BR, depois en/sem idioma."""
+def _loc_elem(comp, tag):
+    """Elemento localizado do AppStream: prefere pt_BR, depois en/sem idioma."""
     cands = comp.findall(tag)
     if not cands:
-        return ""
+        return None
     lang_key = "{http://www.w3.org/XML/1998/namespace}lang"
     for wanted in ("pt_BR", "pt", "en_US", "en", None):
         for c in cands:
             if c.get(lang_key) == wanted:
-                return (c.text or "").strip()
-    return (cands[0].text or "").strip()
+                return c
+    return cands[0]
+
+
+def _loc_text(comp, tag):
+    el = _loc_elem(comp, tag)
+    return (el.text or "").strip() if el is not None else ""
 
 
 class Backend(QObject):
@@ -249,7 +254,7 @@ class Backend(QObject):
                 data = {
                     "name": name, "summary": summary, "icon": icon, "version": rel_ver,
                     "developer": developer, "categories": cats,
-                    "description": _clean_desc(comp.find("description")),
+                    "description": _clean_desc(_loc_elem(comp, "description")),
                     "screenshots": shots,
                 }
                 if into_pkg is not None:
