@@ -254,6 +254,10 @@ grep -q 'pacman -Syu' iso/airootfs/usr/local/bin/walos-update \
     && pass "WalOS Update atualiza via pacman -Syu" \
     || fail "WalOS Update sem pacman -Syu"
 
+grep -q 'repo_online' iso/airootfs/usr/local/bin/walos-update \
+    && pass "WalOS Update distingue atualizado de sem conexao" \
+    || fail "WalOS Update nao distingue atualizado de sem conexao"
+
 if [ ! -e iso/airootfs/etc/xdg/autostart/walos-live-installer.desktop ]; then
     pass "instalador sem autostart no live (sem pedido de senha MOK ao entrar)"
 else

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# WalOS Update - atualiza o sistema pelos repositorios Arch + CachyOS
-# (rolling release; no seu PC os pacotes x86-64-v3 sao usados quando
+# WalOS Update - atualiza o sistema pelos repositórios Arch + CachyOS
+# (rolling release; no seu PC os pacotes x86-64-v3 são usados quando
 # a CPU suporta, e o hook walos-sign reassina kernel/GRUB para o
-# Secure Boot apos as atualizacoes).
+# Secure Boot após as atualizações).
 #
 # Uso:
-#   walos-update            -> verifica e atualiza com dialogos
-#   walos-update --check-only -> so lista atualizacoes disponiveis
+#   walos-update            -> verifica e atualiza com diálogos
+#   walos-update --check-only -> só lista atualizações disponíveis
 #
 set -uo pipefail
 
@@ -16,7 +16,7 @@ SELF="$(readlink -f "$0")"
 
 # ---------------------------------------------------------------------------
 # Reexecuta dentro de um terminal quando aberto pelo menu (precisa de sudo
-# para o pacman e para mostrar a saida da atualizacao)
+# para o pacman e para mostrar a saída da atualização)
 # ---------------------------------------------------------------------------
 if [ ! -t 1 ] && [ -z "${WALOS_UPDATE_TERM:-}" ] && command -v konsole >/dev/null 2>&1; then
     export WALOS_UPDATE_TERM=1
@@ -43,8 +43,19 @@ ui_yesno() {
     fi
 }
 
+# Consegue falar com algum espelho dos repositórios (Arch/CachyOS)?
+repo_online() {
+    local url
+    url="$(grep -h '^Server =' /etc/pacman.d/mirrorlist /etc/pacman.d/cachyos-mirrorlist 2>/dev/null \
+        | head -n1 | sed 's/^Server = //; s|\$repo.*||; s|\$arch.*||')"
+    if [ -n "$url" ] && curl -fsI -m 10 "${url}core/os/x86_64/core.db" >/dev/null 2>&1; then
+        return 0
+    fi
+    curl -fsI -m 10 https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db >/dev/null 2>&1
+}
+
 # ---------------------------------------------------------------------------
-# Modo somente verificacao (terminal)
+# Modo somente verificação (terminal)
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = "--check-only" ]; then
     checkupdates
@@ -52,15 +63,20 @@ if [ "${1:-}" = "--check-only" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Verifica atualizacoes (checkupdates usa um banco temporario, sem root)
+# Verifica atualizações (checkupdates usa um banco temporário, sem root)
 # ---------------------------------------------------------------------------
-printf 'Verificando atualizacoes (pode levar um minuto)...\n'
+printf 'Verificando atualizações (pode levar um minuto)...\n'
 UPDATES="$(checkupdates 2>/dev/null)"
 COUNT="$(printf '%s\n' "$UPDATES" | grep -c . || true)"
 
 if [ -z "$UPDATES" ]; then
-    ui_msg "Nenhuma atualizacao encontrada.
-O sistema ja esta atualizado (ou nao ha conexao com os repositorios)."
+    if repo_online; then
+        ui_msg "Nenhuma atualização encontrada.
+O sistema já está atualizado."
+    else
+        ui_msg "Sem conexão com os repositórios.
+Verifique sua internet e tente novamente."
+    fi
     exit 0
 fi
 
@@ -70,24 +86,24 @@ if [ "$COUNT" -gt 25 ]; then
 ... e mais $((COUNT - 25)) pacote(s)"
 fi
 
-if ui_yesno "Ha $COUNT atualizacoes disponiveis:
+if ui_yesno "Há $COUNT atualizações disponíveis:
 
 $PREVIEW
 
 Atualizar agora?
-As atualizacoes vem dos repositorios Arch e CachyOS e o
-Secure Boot e reassinado automaticamente apos o kernel/GRUB."; then
+As atualizações vêm dos repositórios Arch e CachyOS e o
+Secure Boot é reassinado automaticamente após o kernel/GRUB."; then
     printf '\nAtualizando o sistema (pode demorar)...\n\n'
     sudo pacman -Syu
     RC=$?
     if [ "$RC" -eq 0 ]; then
         ui_msg "Sistema atualizado com sucesso."
     else
-        ui_msg "A atualizacao terminou com erro (codigo $RC).
-Veja a saida no terminal."
+        ui_msg "A atualização terminou com erro (código $RC).
+Veja a saída no terminal."
     fi
 else
-    ui_msg "Atualizacao cancelada."
+    ui_msg "Atualização cancelada."
 fi
 
 printf '\nPressione Enter para fechar...'
