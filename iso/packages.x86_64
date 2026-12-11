@@ -37,6 +37,7 @@ python
 
 ## Boot / discos / criptografia
 syslinux
+plymouth
 grub
 efibootmgr
 dosfstools

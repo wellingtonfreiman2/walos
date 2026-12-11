@@ -60,6 +60,13 @@ REQUIRED=(
     iso/airootfs/usr/share/wallpapers/WalOS/metadata.json
     iso/airootfs/usr/share/sddm/themes/walos/Main.qml
     iso/airootfs/usr/share/sddm/themes/walos/theme.conf
+    iso/airootfs/usr/share/plymouth/themes/walos/walos.plymouth
+    iso/airootfs/usr/share/plymouth/themes/walos/walos.script
+    iso/airootfs/usr/share/plymouth/themes/walos/background.png
+    iso/airootfs/usr/share/plymouth/themes/walos/logo.png
+    iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml
+    iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/images/logo.png
+    assets/src/logo-menu.png
 )
 for f in "${REQUIRED[@]}"; do
     [ -e "$f" ] && pass "$f" || fail "faltando: $f"
@@ -173,6 +180,34 @@ if [ -x iso/airootfs/root/customize_airootfs.sh ] || [ -f iso/airootfs/root/cust
 else
     fail "customize_airootfs.sh ausente"
 fi
+
+grep -q '^plymouth$' iso/packages.x86_64 \
+    && pass "plymouth no packages.x86_64" \
+    || fail "plymouth ausente em packages.x86_64"
+
+grep -q 'plymouth' iso/airootfs/etc/mkinitcpio.conf.d/archiso.conf \
+    && pass "hook plymouth no mkinitcpio do live" \
+    || fail "hook plymouth ausente no live"
+
+grep -q 'plymouth' iso/airootfs/usr/local/share/walos/files/mkinitcpio.conf \
+    && pass "hook plymouth no mkinitcpio do sistema instalado" \
+    || fail "hook plymouth ausente no sistema instalado"
+
+grep -q 'splash' iso/profiledef.sh \
+    && pass "parametro splash no boot live" \
+    || fail "splash ausente no profiledef.sh"
+
+grep -q 'plymouth-set-default-theme walos' iso/airootfs/root/customize_airootfs.sh \
+    && pass "tema plymouth padrao definido no customize" \
+    || fail "tema padrao do plymouth nao definido no customize"
+
+grep -q 'Theme=org.walos.desktop' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
+    && pass "splash Bem-Vindo selecionado no defaults" \
+    || fail "ksplashrc nao aponta para o splash WalOS"
+
+grep -q 'Bem-Vindo' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml \
+    && pass "Splash.qml com texto Bem-Vindo" \
+    || fail "texto Bem-Vindo ausente do Splash.qml"
 
 # --------------------------------------------------------------------------
 section "shellcheck"

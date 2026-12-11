@@ -87,6 +87,18 @@ fi
 # NVIDIA: garante o modeset tambem via modprobe
 install -d -m 755 /etc/modprobe.d
 
+# --------------------------------------------------------------------------
+# 7. Plymouth (tela de boot com papel de parede WalOS)
+# --------------------------------------------------------------------------
+# Define o tema padrao e regenera o initramfs do live para embutir o tema
+# (o mkinitcpio do pacstrap roda antes deste ajuste). No sistema instalado,
+# walos-finalize roda mkinitcpio -P com a mesma config/tema.
+log "Configurando tema de boot Plymouth (walos)..."
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme walos || true
+fi
+mkinitcpio -p linux >/dev/null 2>&1 || true
+
 # Limpa cache de pacotes do build para reduzir o ISO
 rm -rf /var/cache/pacman/pkg/*
 

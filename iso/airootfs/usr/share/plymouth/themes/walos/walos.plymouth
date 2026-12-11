@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=WalOS
+Description=Papel de parede WalOS na tela de boot (baseado no tema script do Plymouth)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/walos
+ScriptFile=/usr/share/plymouth/themes/walos/walos.script
+ConsoleLogBackgroundColor=0x00000000

@@ -16,13 +16,14 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "src"
 AIROOTFS = ROOT / "iso" / "airootfs"
 
-LOGO_SRC = SRC / "logo.png"          # logo para o menu do KDE
+LOGO_SRC = SRC / "logo.png"          # logo principal (branding/SDDM/Calamares)
+MENU_SRC = SRC / "logo-menu.png"     # logo do menu do KDE (fundo branco)
 WALL_SRC = SRC / "wallpaper.jpg"     # papel de parede
 
 SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512]
@@ -45,23 +46,48 @@ def write_png(img: Image.Image, path: Path) -> None:
     img.save(path, "PNG", optimize=True)
 
 
-def icon_theme(logo: Image.Image) -> None:
+def menu_master(path: Path) -> Image.Image:
+    """Logo do menu: fundo branco vira transparencia, recorta no conteudo
+    (a arte antiga ocupava so ~55% do canvas e ficava pequena no menu)
+    e centraliza com respiro em um canvas quadrado 1024x1024."""
+    img = Image.open(path).convert("RGB")
+    darkest = ImageChops.darker(ImageChops.darker(img.getchannel("R"), img.getchannel("G")), img.getchannel("B"))
+    alpha = darkest.point(lambda v: 0 if v > 242 else min(255, (255 - v) * 2))
+    rgba = img.convert("RGBA")
+    rgba.putalpha(alpha)
+    bbox = alpha.getbbox()
+    if bbox:
+        rgba = rgba.crop(bbox)
+    side = int(max(rgba.size) * 1.16) + 1
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(rgba, ((side - rgba.size[0]) // 2, (side - rgba.size[1]) // 2), rgba)
+    return canvas.resize((1024, 1024), Image.LANCZOS)
+
+
+def white_on_alpha(img: Image.Image) -> Image.Image:
+    """Mesma arte, mas toda branca (para fundos escuros, ex.: splash)."""
+    out = Image.new("RGBA", img.size, (255, 255, 255, 0))
+    out.putalpha(img.convert("RGBA").getchannel("A"))
+    return out
+
+
+def icon_theme(logo: Image.Image, menu: Image.Image) -> None:
     theme = AIROOTFS / "usr/share/icons/WalOS-Breeze"
     dirs: list[str] = []
 
-    # places/: icones do menu/logo do sistema
+    # places/: icones do menu/logo do sistema (logo nova, recortada)
     for size in SIZES:
         d = f"places/{size}"
         dirs.append(d)
         out = theme / d
         for name in ("start-here-kde", "start-here", "distributor-logo", "walos-logo"):
-            write_png(square(logo, size), out / f"{name}.png")
+            write_png(square(menu, size), out / f"{name}.png")
 
-    # apps/: logo utilizavel por .desktop
+    # apps/: logo utilizavel por .desktop (botao do menu Kickoff)
     for size in SIZES:
         d = f"apps/{size}"
         dirs.append(d)
-        write_png(square(logo, size), theme / d / "walos-logo.png")
+        write_png(square(menu, size), theme / d / "walos-logo.png")
 
     lines = [
         "[Icon Theme]",
@@ -80,10 +106,10 @@ def icon_theme(logo: Image.Image) -> None:
     # hicolor: garante que o nome "walos-logo" funcione em qualquer tema
     for size in (32, 48, 64, 128, 256, 512):
         write_png(
-            square(logo, size),
+            square(menu, size),
             AIROOTFS / f"usr/share/icons/hicolor/{size}x{size}/apps/walos-logo.png",
         )
-    write_png(square(logo, 256), AIROOTFS / "usr/share/pixmaps/walos-logo.png")
+    write_png(square(menu, 256), AIROOTFS / "usr/share/pixmaps/walos-logo.png")
 
 
 def wallpapers(wall: Image.Image) -> None:
@@ -159,24 +185,49 @@ def sddm_theme(logo: Image.Image, wall: Image.Image) -> None:
     )
 
 
+def plymouth_theme(logo: Image.Image, wall: Image.Image) -> None:
+    # Tela de boot (Plymouth): wallpaper em tela cheia + logo.
+    # Os PNGs de dialogo (box/lock/entry/bullet/progress_*) vem do tema
+    # "script" upstream do Plymouth e sao versionados como estao.
+    theme = AIROOTFS / "usr/share/plymouth/themes/walos"
+    theme.mkdir(parents=True, exist_ok=True)
+    wall.convert("RGB").resize((1920, 1080), Image.LANCZOS).save(
+        theme / "background.png", "PNG", optimize=True
+    )
+    write_png(square(logo, 256), theme / "logo.png")
+
+
+def splash_screen(menu: Image.Image) -> None:
+    # Splash do Plasma (tela "Bem-Vindo" apos o login): logo branca sobre
+    # fundo escuro definido no Splash.qml.
+    out = (
+        AIROOTFS
+        / "usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/images"
+    )
+    write_png(square(white_on_alpha(menu), 512), out / "logo.png")
+
+
 def installer_icon(logo: Image.Image) -> None:
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-installer.png")
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-gaming.png")
 
 
 def main() -> None:
-    for p in (LOGO_SRC, WALL_SRC):
+    for p in (LOGO_SRC, MENU_SRC, WALL_SRC):
         if not p.exists():
             raise SystemExit(f"asset ausente: {p}")
 
     logo = load_rgb(LOGO_SRC)
+    menu = menu_master(MENU_SRC)
     wall = load_rgb(WALL_SRC)
 
-    icon_theme(logo)
+    icon_theme(logo, menu)
     wallpapers(wall)
     lookandfeel(wall)
     calamares_branding(logo, wall)
     sddm_theme(logo, wall)
+    plymouth_theme(logo, wall)
+    splash_screen(menu)
     installer_icon(logo)
 
     # logo no /usr/share/walos (usado por splash/relatorios)

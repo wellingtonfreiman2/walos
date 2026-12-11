@@ -25,6 +25,8 @@ fi
 if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.walos.desktop 2>/dev/null || true
     kwriteconfig6 --file kdeglobals --group Icons --key Theme WalOS-Breeze 2>/dev/null || true
+    # Splash "Bem-Vindo" do WalOS, independente do tema aplicado acima
+    kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.walos.desktop 2>/dev/null || true
 fi
 
 mkdir -p "$(dirname "$MARK")"

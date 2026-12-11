@@ -25,6 +25,7 @@ mokutil
 shim-signed
 
 ## Boot / particoes
+plymouth
 grub
 efibootmgr
 os-prober
