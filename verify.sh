@@ -282,6 +282,14 @@ grep -q '_prefetch_store_icons' iso/airootfs/usr/local/bin/walos-store \
     && pass "loja baixa icones reais do catalogo (cache Flathub)" \
     || fail "prefetch de icones reais ausente na loja"
 
+[ -f repo/PKGBUILD ] && [ -f repo/build-repo.sh ] \
+    && pass "piloto do repositorio [walos] (PKGBUILD + build-repo.sh)" \
+    || fail "piloto do repositorio [walos] ausente"
+
+grep -q 'file:///usr/share/walos/repo' iso/airootfs/root/customize_airootfs.sh \
+    && pass "customize registra [walos] condicional ao banco local" \
+    || fail "registro do [walos] ausente no customize"
+
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
     && pass "painel opaco e nao flutuante" \
     || fail "painel opaco/nao flutuante ausente no layout"

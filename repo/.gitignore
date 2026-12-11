@@ -1,0 +1,6 @@
+# Artefatos gerados por build-repo.sh (nao versionados)
+/src/
+/pkg/
+*.pkg.tar.zst
+walos.db.tar.gz*
+walos.files.tar.gz*

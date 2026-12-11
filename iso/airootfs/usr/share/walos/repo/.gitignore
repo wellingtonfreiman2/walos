@@ -1,0 +1,4 @@
+# Artefatos do repositório [walos] copiados pelo build.sh a partir de repo/
+# (gerados por repo/build-repo.sh; não versionados)
+*
+!.gitignore

@@ -87,6 +87,21 @@ if [ "${REGEN_ASSETS:-0}" = "1" ]; then
 fi
 
 # --------------------------------------------------------------------------
+# Repositorio local [walos] (piloto: walos-icons)
+# Se os artefatos existirem em repo/ (gerados por repo/build-repo.sh),
+# copia para dentro do airootfs; o customize registra [walos] no
+# pacman.conf do alvo somente se o banco estiver la.
+# --------------------------------------------------------------------------
+if [ -f "$PROJECT_DIR/repo/walos.db.tar.gz" ]; then
+    msg "Incluindo repositorio local [walos] no ISO..."
+    mkdir -p "$PROJECT_DIR/iso/airootfs/usr/share/walos/repo"
+    cp -a "$PROJECT_DIR"/repo/walos.db.tar.gz \
+          "$PROJECT_DIR"/repo/walos.files.tar.gz \
+          "$PROJECT_DIR"/repo/walos-icons-*.pkg.tar.zst \
+          "$PROJECT_DIR/iso/airootfs/usr/share/walos/repo/" 2>/dev/null || true
+fi
+
+# --------------------------------------------------------------------------
 # Build
 # --------------------------------------------------------------------------
 if [ "${CLEAN:-0}" = "1" ]; then

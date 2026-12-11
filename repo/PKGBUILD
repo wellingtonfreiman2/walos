@@ -1,0 +1,27 @@
+# WalOS - pacote piloto do repositorio [walos]
+# Temas de icones do WalOS (a fonte e iso/airootfs/usr/share/icons/ ;
+# este PKGBUILD so empacota o que ja esta no perfil archiso).
+# Breeze Chameleon Light: upstream L4ki/Breeze-Chameleon-Icons (GPL-3.0);
+# WalOS-Breeze/Plasma6-Blue: temas proprios herdando Breeze (LGPL-3.0).
+pkgname=walos-icons
+pkgver=1.0
+pkgrel=1
+pkgdesc="Temas de icones WalOS: Breeze Chameleon Light (padrao), WalOS-Breeze e Plasma6-Blue"
+arch=('any')
+url="https://github.com/wellingtonfreiman2/walos"
+license=('GPL-3.0-or-later' 'LGPL-3.0-or-later')
+depends=('hicolor-icon-theme')
+source=()
+noextract=()
+
+package() {
+    local icons_src="$startdir/../iso/airootfs/usr/share/icons"
+    install -d "$pkgdir/usr/share/icons"
+    cp -a "$icons_src/Breeze Chameleon Light" "$pkgdir/usr/share/icons/"
+    cp -a "$icons_src/WalOS-Breeze" "$pkgdir/usr/share/icons/"
+    cp -a "$icons_src/Plasma6-Blue" "$pkgdir/usr/share/icons/"
+    # Cache de icones e regenerado por hook do pacman na instalacao
+    rm -f "$pkgdir/usr/share/icons/Breeze Chameleon Light/icon-theme.cache" \
+          "$pkgdir/usr/share/icons/WalOS-Breeze/icon-theme.cache" \
+          "$pkgdir/usr/share/icons/Plasma6-Blue/icon-theme.cache"
+}

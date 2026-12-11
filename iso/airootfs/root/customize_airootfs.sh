@@ -124,6 +124,22 @@ fi
 rm -rf /root/icon-themes
 
 # --------------------------------------------------------------------------
+# 7b. Repositorio local [walos] (piloto: walos-icons, sem assinatura por
+#     enquanto). So registra a secao se o banco veio no airootfs
+#     (copiado pelo build.sh a partir de repo/).
+# --------------------------------------------------------------------------
+if [ -f /usr/share/walos/repo/walos.db.tar.gz ]; then
+    log "Registrando repositorio local [walos] (piloto)..."
+    cat >> /etc/pacman.conf <<'EOF'
+
+# WalOS (piloto local, sem assinatura por enquanto)
+[walos]
+Server = file:///usr/share/walos/repo
+SigLevel = Never
+EOF
+fi
+
+# --------------------------------------------------------------------------
 # 8. Flatpak (loja de apps): remoto Flathub do sistema + catalogo AppStream
 # --------------------------------------------------------------------------
 log "Configurando Flatpak (Flathub)..."
