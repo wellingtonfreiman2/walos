@@ -37,7 +37,7 @@ msg "Projeto: $PROJECT_DIR"
         set -euo pipefail
         pacman-key --init >/dev/null 2>&1 || true
         pacman-key --populate archlinux >/dev/null 2>&1 || true
-        pacman -Sy --noconfirm archiso squashfs-tools libisoburn mtools dosfstools e2fsprogs
+        pacman -Sy --noconfirm archiso squashfs-tools libisoburn mtools dosfstools e2fsprogs grub
         ./build.sh
     '
 

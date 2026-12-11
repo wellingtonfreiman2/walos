@@ -35,7 +35,8 @@ command -v pacman >/dev/null 2>&1 || die "este script precisa de um host Arch/Ca
 # Dependencias do build
 # --------------------------------------------------------------------------
 msg "Verificando dependencias do host..."
-pacman -Sy --needed --noconfirm archiso squashfs-tools libisoburn mtools dosfstools e2fsprogs
+# grub: o mkarchiso exige grub-install no host p/ o perfil uefi.grub
+pacman -Sy --needed --noconfirm archiso squashfs-tools libisoburn mtools dosfstools e2fsprogs grub
 
 # --------------------------------------------------------------------------
 # Repositorio CachyOS no host (necessario para o pacman.conf do perfil)
