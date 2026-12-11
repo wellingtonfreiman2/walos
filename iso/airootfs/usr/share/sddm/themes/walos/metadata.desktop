@@ -1,0 +1,16 @@
+[SddmGreeterTheme]
+Name=WalOS
+Description=Tema de login do WalOS
+Author=WalOS
+Copyright=(c) WalOS
+License=CC-BY-SA-4.0
+Type=sddm-theme
+Version=1.0
+Website=https://walos.local
+Screenshot=background.jpg
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Email=contato@walos.local
+Theme-Id=walos
+Theme-API=2.0

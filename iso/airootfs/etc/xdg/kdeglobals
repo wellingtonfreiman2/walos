@@ -1,0 +1,16 @@
+[General]
+ColorScheme=BreezeLight
+Name=BreezeLight
+shadeSortColumn=true
+
+[KDE]
+LookAndFeelPackage=org.walos.desktop
+SingleClick=false
+AnimationDurationFactor=1
+ShowDeleteCommand=false
+
+[Icons]
+Theme=WalOS-Breeze
+
+[KDE Action Restrictions][$i]
+action/krunner_allow_kwin=false

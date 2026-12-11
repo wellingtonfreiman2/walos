@@ -1,0 +1,63 @@
+# WalOS - pacotes adicionais instalados no sistema alvo
+# (o restante do desktop ja vem do squashfs live via unpackfs)
+
+## Kernel CachyOS (BORE + sched-ext, patches de desempenho) + headers p/ DKMS
+linux-cachyos
+linux-cachyos-headers
+
+## Desempenho (base CachyOS)
+cachyos-settings
+ananicy-cpp
+cachyos-ananicy-rules
+scx-scheds
+irqbalance
+zram-generator
+power-profiles-daemon
+reflector
+
+## AUR helper usado pela Central de Jogos
+paru
+
+## Secure Boot (assinatura + enrolamento MOK)
+sbctl
+sbsigntools
+mokutil
+shim-signed
+
+## Boot / particoes
+grub
+efibootmgr
+os-prober
+mtools
+dosfstools
+e2fsprogs
+btrfs-progs
+xfsprogs
+f2fs-tools
+exfatprogs
+ntfs-3g
+cryptsetup
+lvm2
+
+## Rede / audio / bluetooth (garante presenca no alvo)
+networkmanager
+pipewire
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+wireplumber
+pavucontrol
+bluez
+bluez-utils
+
+## CLI util (Central de Jogos usa kdialog/newt)
+libnewt
+pacman-contrib
+jq
+unzip
+zip
+7zip
+htop
+nvtop
+inxi
+fastfetch

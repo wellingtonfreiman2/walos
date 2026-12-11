@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "WalOS"
+            }
+        ],
+        "Category": "",
+        "Description": "WalOS - Breeze claro com identidade visual propria",
+        "Id": "org.walos.desktop",
+        "License": "GPLv2+",
+        "Name": "WalOS",
+        "Website": "https://walos.local"
+    },
+    "Keywords": "Desktop;Workspace;Appearance;Look and Feel;WalOS;",
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}

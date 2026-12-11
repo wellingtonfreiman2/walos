@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Central de Jogos do WalOS
+Name[pt_BR]=Central de Jogos do WalOS
+GenericName=Gaming Setup
+Comment=Instala Steam, Lutris, MangoHud, Goverlay, Wine e ajustes de desempenho
+Comment[pt_BR]=Instala Steam, Lutris, MangoHud, Goverlay, Wine e ajustes de desempenho
+Exec=/usr/local/bin/walos-gaming-setup
+Icon=walos-gaming
+Terminal=false
+Categories=Game;Settings;System;
+Keywords=gaming;jogos;steam;lutris;mangohud;goverlay;wine;vulkan;
+StartupNotify=true

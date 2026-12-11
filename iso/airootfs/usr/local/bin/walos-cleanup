@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# WalOS - remove restos da midia live do sistema instalado.
+# Roda dentro do chroot do sistema alvo, depois do bootloader e do
+# Secure Boot (o Calamares ja leu suas configuracoes da midia live).
+set -euo pipefail
+
+log() { printf '\n[WalOS/cleanup] %s\n' "$*"; }
+
+log "Removendo arquivos exclusivos da midia live..."
+
+# Instalador e seus dados no sistema final
+rm -rf /etc/calamares
+rm -f /usr/local/bin/walos-installer-launcher
+rm -f /usr/share/applications/walos-installer.desktop
+rm -f /etc/xdg/autostart/walos-live-installer.desktop
+rm -f /etc/walos/live-media
+
+# Usuario live, autologin e sudo sem senha
+rm -f /etc/sudoers.d/10-walos-live
+rm -f /etc/sddm.conf.d/20-walos-live.conf
+userdel -r walos >/dev/null 2>&1 || true
+rm -rf /home/walos
+
+# Caches do live nao devem ir para o disco
+rm -rf /var/cache/pacman/pkg/*
+rm -f /var/lib/pacman/sync/*.part 2>/dev/null || true
+
+log "Limpeza concluida."

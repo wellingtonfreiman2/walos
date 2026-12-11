@@ -1,0 +1,11 @@
+NAME="WalOS"
+PRETTY_NAME="WalOS"
+ID=walos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="1;34"
+HOME_URL="https://walos.local/"
+DOCUMENTATION_URL="https://walos.local/"
+SUPPORT_URL="https://walos.local/"
+BUG_REPORT_URL="https://walos.local/"
+LOGO=walos-logo

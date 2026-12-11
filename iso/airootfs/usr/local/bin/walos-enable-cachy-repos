@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# WalOS - habilita os repositorios otimizados do CachyOS (x86-64-v3)
+# quando a CPU suporta. Executado dentro do sistema instalado (chroot).
+set -euo pipefail
+
+PACMAN_CONF=/etc/pacman.conf
+MARK_BEGIN="# >>> walos v3 repos >>>"
+MARK_END="# <<< walos v3 repos <<<"
+
+log() { printf '\n[WalOS/repos] %s\n' "$*"; }
+
+cpu_has_v3() {
+    local flags
+    flags=" $(grep -m1 '^flags' /proc/cpuinfo | cut -d: -f2) "
+    local f
+    for f in avx avx2 bmi1 bmi2 f16c fma lzcnt movbe; do
+        [[ $flags == *" $f "* ]] || return 1
+    done
+    return 0
+}
+
+# Remove bloco antigo (idempotencia)
+if grep -qF "$MARK_BEGIN" "$PACMAN_CONF"; then
+    sed -i "/^${MARK_BEGIN}$/,/^${MARK_END}$/d" "$PACMAN_CONF"
+fi
+
+if ! cpu_has_v3; then
+    log "CPU sem suporte a x86-64-v3: mantendo apenas os repositorios padrao."
+    exit 0
+fi
+
+if ! pacman -Qq cachyos-v3-mirrorlist >/dev/null 2>&1; then
+    log "Instalando cachyos-v3-mirrorlist..."
+    pacman -S --needed --noconfirm cachyos-v3-mirrorlist
+fi
+
+log "CPU x86-64-v3 detectada: habilitando repositorios otimizados."
+
+BLOCK="${MARK_BEGIN}
+[cachyos-core-v3]
+Include = /etc/pacman.d/cachyos-v3-mirrorlist
+
+[cachyos-extra-v3]
+Include = /etc/pacman.d/cachyos-v3-mirrorlist
+
+[cachyos-v3]
+Include = /etc/pacman.d/cachyos-v3-mirrorlist
+${MARK_END}"
+
+# Insere antes de [cachyos] para ter prioridade sobre os pacotes genericos
+python3 - "$PACMAN_CONF" "$BLOCK" <<'PY'
+import sys
+path, block = sys.argv[1], sys.argv[2]
+text = open(path, encoding="utf-8").read()
+if "[cachyos]" not in text:
+    raise SystemExit("secao [cachyos] nao encontrada em pacman.conf")
+text = text.replace("[cachyos]", block + "\n\n[cachyos]", 1)
+open(path, "w", encoding="utf-8").write(text)
+PY
+
+log "Repositorios v3 habilitados."

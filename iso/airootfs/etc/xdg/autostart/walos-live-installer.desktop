@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS Live - Instalador
+Comment=Inicia o instalador do WalOS automaticamente
+Exec=/usr/local/bin/walos-installer-launcher
+Icon=walos-installer
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-after=panel

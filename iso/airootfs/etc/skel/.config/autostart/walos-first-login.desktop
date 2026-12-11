@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS - Primeira sessao
+Comment=Aplica o papel de parede e o tema do WalOS na primeira sessao
+Exec=/usr/local/bin/walos-first-login
+Icon=walos-logo
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+X-KDE-autostart-condition=ksmserver

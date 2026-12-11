@@ -1,0 +1,2 @@
+# WalOS - usuario da midia live (removido durante a instalacao)
+walos ALL=(ALL:ALL) NOPASSWD: ALL

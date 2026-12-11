@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# WalOS - inicia o instalador (Calamares) na sessao live.
+set -euo pipefail
+
+# nao roda no sistema instalado
+[ -f /etc/walos/live-media ] || [ -d /run/archiso ] || exit 0
+
+# --------------------------------------------------------------------------
+# Senha MOK (Secure Boot) - pedida antes de abrir o instalador, para que o
+# dialogo apareca na sessao do usuario (e nao como root no fim da instalacao).
+# A senha e usada pelo passo walos-secureboot; se o usuario cancelar, o
+# instalador ainda pergunta no final e, em ultimo caso, gera uma aleatoria.
+# --------------------------------------------------------------------------
+ask_mok() {
+    local p1 p2
+    if [ -n "${WALOS_MOK_PASSWORD:-}" ]; then
+        return 0
+    fi
+    command -v kdialog >/dev/null 2>&1 || return 1
+
+    p1="$(kdialog --title 'WalOS - Secure Boot' \
+        --password 'Defina a senha MOK do WalOS (minimo 6 caracteres).
+
+Ela sera pedida UMA vez no proximo boot, na tela azul do MokManager,
+para confirmar a chave de seguranca do sistema.
+
+Clique em Cancelar para definir depois, durante a instalacao.' \
+        2>/dev/null)" || return 1
+
+    [ ${#p1} -ge 6 ] || {
+        kdialog --title 'WalOS - Secure Boot' \
+            --sorry 'A senha precisa ter pelo menos 6 caracteres.' 2>/dev/null || true
+        return 1
+    }
+
+    p2="$(kdialog --title 'WalOS - Secure Boot' --password 'Repita a senha MOK:' 2>/dev/null)" || return 1
+    if [ "$p1" != "$p2" ]; then
+        kdialog --title 'WalOS - Secure Boot' \
+            --sorry 'As senhas nao conferem.' 2>/dev/null || true
+        return 1
+    fi
+
+    export WALOS_MOK_PASSWORD="$p1"
+    return 0
+}
+
+ask_mok || true
+
+# --------------------------------------------------------------------------
+# Executa o Calamares (root, preservando o ambiente grafico e a senha MOK)
+# --------------------------------------------------------------------------
+if [ "$(id -u)" -eq 0 ]; then
+    exec calamares
+fi
+
+if command -v konsole >/dev/null 2>&1; then
+    exec konsole --hide-menubar -e sudo -E calamares
+fi
+
+exec sudo -E calamares

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+#
+# WalOS - ajustes executados dentro do airootfs durante o build do ISO.
+#
+set -euo pipefail
+
+log() { printf '\n==> [WalOS/customize] %s\n' "$*"; }
+
+# --------------------------------------------------------------------------
+# 1. Identidade da midia live
+# --------------------------------------------------------------------------
+log "Configurando hostname e marca da midia live..."
+echo "walos-live" > /etc/hostname
+install -d -m 755 /etc/walos
+date -Iseconds > /etc/walos/live-media
+
+# --------------------------------------------------------------------------
+# 2. Usuario live (UID 999 deixa o UID 1000 livre para o usuario real)
+# --------------------------------------------------------------------------
+log "Criando usuario live 'walos' (UID 999)..."
+if ! id -u walos >/dev/null 2>&1; then
+    useradd -m -u 999 \
+        -G wheel,audio,video,optical,storage,network,rfkill,power,users \
+        -s /bin/bash walos
+fi
+# senha vazia; o acesso e por autologin no SDDM
+passwd -d walos >/dev/null 2>&1 || true
+
+install -d -m 755 /etc/sudoers.d
+chown root:root /etc/sudoers.d/10-walos-live
+chmod 440 /etc/sudoers.d/10-walos-live
+
+# Garante o esqueleto (tema, autostart) na home do usuario live
+if [ -d /etc/skel ]; then
+    cp -aT /etc/skel/. /home/walos/ 2>/dev/null || true
+fi
+chown -R 999:999 /home/walos 2>/dev/null || true
+chmod 0750 /home/walos 2>/dev/null || true
+
+# --------------------------------------------------------------------------
+# 3. Locale / teclado / fuso
+# --------------------------------------------------------------------------
+log "Gerando locale pt_BR.UTF-8 e configurando teclado/fuso..."
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^#\s*\(pt_BR\.UTF-8\)/\1/' /etc/locale.gen
+fi
+locale-gen >/dev/null 2>&1 || true
+
+ln -sf /usr/share/zoneinfo/America/Bahia /etc/localtime
+hwclock --systohc >/dev/null 2>&1 || true
+
+# --------------------------------------------------------------------------
+# 4. Servicos da sessao live
+# --------------------------------------------------------------------------
+log "Habilitando servicos..."
+for unit in NetworkManager.service sddm.service bluetooth.service \
+            systemd-timesyncd.service fstrim.timer; do
+    systemctl enable "$unit" >/dev/null 2>&1 || true
+done
+systemctl set-default graphical.target >/dev/null 2>&1 || true
+
+# O live nao deve suspender/hibernar
+install -d -m 755 /etc/systemd/logind.conf.d
+
+# --------------------------------------------------------------------------
+# 5. Permissoes e ajustes finais
+# --------------------------------------------------------------------------
+log "Ajustando permissoes e chaves..."
+# Chaves do pacman (o ISO nao precisa da chave privada de build)
+pacman-key --init >/dev/null 2>&1 || true
+pacman-key --populate archlinux cachyos >/dev/null 2>&1 || true
+
+# --------------------------------------------------------------------------
+# 6. Modulos customizados do Calamares
+# --------------------------------------------------------------------------
+# Os .conf padrao (welcome, users, partition...) tambem sao shipped pelo
+# pacote cachyos-calamares; deixa-los no airootfs causaria conflito de
+# arquivos no pacstrap. Eles ficam em staging e sao aplicados aqui, depois
+# da instalacao dos pacotes, sobrescrevendo os arquivos do pacote.
+log "Aplicando modulos customizados do Calamares..."
+if [ -d /root/walos-calamares-modules ]; then
+    install -d -m 755 /etc/calamares/modules
+    cp -a /root/walos-calamares-modules/. /etc/calamares/modules/
+    rm -rf /root/walos-calamares-modules
+fi
+
+# NVIDIA: garante o modeset tambem via modprobe
+install -d -m 755 /etc/modprobe.d
+
+# Limpa cache de pacotes do build para reduzir o ISO
+rm -rf /var/cache/pacman/pkg/*
+
+log "customize_airootfs.sh concluido."

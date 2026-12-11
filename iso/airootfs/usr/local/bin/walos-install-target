@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# WalOS - instala o kernel CachyOS, drivers e pacotes de desempenho
+# no sistema alvo. Executado dentro do chroot do sistema instalado.
+set -euo pipefail
+
+SHARE=/usr/local/share/walos
+log() { printf '\n[WalOS/pacotes] %s\n' "$*"; }
+
+# --- DNS funcional dentro do chroot -----------------------------------------
+if ! getent hosts archlinux.org >/dev/null 2>&1; then
+    printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > /etc/resolv.conf
+fi
+
+# --- Deteccao de hardware ---------------------------------------------------
+NVIDIA=0
+if lspci 2>/dev/null | grep -Eqi '(vga|3d|display).*nvidia'; then
+    NVIDIA=1
+fi
+
+AMD_CPU=0
+INTEL_CPU=0
+grep -qm1 'AuthenticAMD' /proc/cpuinfo && AMD_CPU=1
+grep -qm1 'GenuineIntel' /proc/cpuinfo && INTEL_CPU=1
+
+# --- Lista de pacotes -------------------------------------------------------
+mapfile -t PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$SHARE/pkglist-target.txt")
+
+if (( AMD_CPU )); then
+    PKGS+=(amd-ucode)
+fi
+if (( INTEL_CPU )); then
+    PKGS+=(intel-ucode)
+fi
+
+if (( NVIDIA )); then
+    log "GPU NVIDIA detectada: modulo aberto nvidia-open-dkms para o kernel CachyOS."
+    PKGS+=(nvidia-open-dkms nvidia-utils nvidia-settings opencl-nvidia
+           lib32-nvidia-utils lib32-opencl-nvidia)
+fi
+
+# --- Atualiza a base --------------------------------------------------------
+log "Atualizando a base instalada (rolling)..."
+pacman -Syu --noconfirm --needed
+
+# --- Remove o que era exclusivo da midia live ------------------------------
+# O kernel generico do Arch e o driver NVIDIA pre-compilado do live nao devem
+# permanecer no sistema final.
+log "Removendo kernel generico e driver pre-compilado do live..."
+pacman -R --noconfirm linux linux-headers 2>/dev/null || true
+pacman -R --noconfirm nvidia-open 2>/dev/null || true
+pacman -R --noconfirm archiso mkinitcpio-archiso 2>/dev/null || true
+
+# --- Kernel CachyOS + desempenho + driver NVIDIA ---------------------------
+log "Instalando kernel CachyOS, drivers e pacotes de desempenho..."
+pacman -S --needed --noconfirm "${PKGS[@]}"
+
+# O Calamares ainda precisa dos proprios arquivos ate o fim da instalacao,
+# portanto o pacote e removido no passo walos-cleanup, nao aqui.
+log "Pacotes concluidos."

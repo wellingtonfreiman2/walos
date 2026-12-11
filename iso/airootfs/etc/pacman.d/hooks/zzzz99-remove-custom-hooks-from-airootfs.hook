@@ -1,0 +1,18 @@
+# remove from airootfs!
+# Workaround para FS#49347: remove hooks de build do ISO para que nao vazem
+# para o sistema instalado.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Removendo hooks exclusivos do build do ISO...
+When = PostTransaction
+Depends = sh
+Depends = coreutils
+Depends = grep
+Exec = /bin/sh -c "rm -- $(grep -Frl 'remove from airootfs' /etc/pacman.d/hooks/)"

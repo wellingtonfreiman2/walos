@@ -1,0 +1,164 @@
+# WalOS - pacotes da midia live (ambiente grafico + instalador)
+#
+# O sistema instalado recebe tudo isto via unpackfs + os pacotes de
+# /usr/local/share/walos/pkglist-target.txt (kernel CachyOS, drivers, etc).
+
+## Base
+base
+linux
+linux-firmware
+linux-firmware-marvell
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+archiso
+squashfs-tools
+zstd
+7zip
+sudo
+nano
+less
+which
+diffutils
+findutils
+less
+man-db
+pacman-contrib
+reflector
+rsync
+unzip
+zip
+git
+wget
+curl
+jq
+python
+
+## Boot / discos / criptografia
+syslinux
+grub
+efibootmgr
+dosfstools
+e2fsprogs
+btrfs-progs
+xfsprogs
+f2fs-tools
+exfatprogs
+ntfs-3g
+cryptsetup
+lvm2
+mtools
+parted
+gptfdisk
+hwdetect
+
+## Hardware / firmware
+pciutils
+usbutils
+dmidecode
+sof-firmware
+wireless-regdb
+bluez
+bluez-utils
+
+## Rede
+networkmanager
+wpa_supplicant
+network-manager-applet
+
+## Audio
+pipewire
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+wireplumber
+alsa-utils
+pavucontrol
+
+## Drivers NVIDIA (RTX 50 exige modulo aberto).
+## No live usamos o pacote pre-compilado (compilado contra o kernel linux
+## do Arch); o sistema instalado recebe nvidia-open-dkms no kernel CachyOS.
+nvidia-open
+nvidia-utils
+nvidia-settings
+egl-wayland
+libva-nvidia-driver
+
+## Secure Boot
+sbctl
+sbsigntools
+mokutil
+shim-signed
+
+## KDE Plasma (minimalista)
+plasma-desktop
+plasma-workspace
+plasma-nm
+plasma-pa
+kscreen
+powerdevil
+bluedevil
+kde-gtk-config
+kde-cli-tools
+kwallet-pam
+kwalletmanager
+polkit-kde-agent
+xdg-desktop-portal
+xdg-desktop-portal-kde
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xdg-utils
+systemsettings
+kinfocenter
+kio
+kio-extras
+kio-admin
+kdialog
+breeze
+breeze-gtk
+breeze-icons
+qt6-wayland
+kwin
+sddm
+sddm-kcm
+
+## Aplicativos pedidos
+kate
+konsole
+dolphin
+dolphin-plugins
+gwenview
+ark
+vlc
+vlc-plugins-all
+
+## Plugins / miniaturas
+kimageformats
+qt6-imageformats
+ffmpegthumbs
+kdegraphics-thumbnailers
+
+## Fontes
+noto-fonts
+noto-fonts-emoji
+ttf-dejavu
+ttf-liberation
+ttf-roboto-mono
+
+## Instalador
+libnewt
+zenity
+os-prober
+dosfstools
+cachyos-calamares
+cachyos-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+cachyos-v4-mirrorlist
+
+## Utilitarios de diagnostico
+inxi
+nvtop
+htop
+fastfetch

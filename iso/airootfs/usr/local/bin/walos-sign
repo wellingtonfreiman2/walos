@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# WalOS - reassina GRUB e kernels apos atualizacoes (hook do pacman).
+# Tambem pode ser chamado manualmente:  sudo walos-sign
+set -euo pipefail
+
+KEYDIR=/etc/walos/secureboot
+SHIMDIR=/usr/share/shim-signed
+
+[ -s "$KEYDIR/mok.key" ] && [ -s "$KEYDIR/mok.crt" ] || exit 0
+command -v sbsign >/dev/null 2>&1 || exit 0
+
+ESP="$(findmnt -n -o TARGET /boot/efi 2>/dev/null || echo /boot/efi)"
+
+sign_file() {
+    local f="$1"
+    [ -s "$f" ] || return 0
+    if [ -f "$SHIMDIR/shimx64.efi" ] && cmp -s "$f" "$SHIMDIR/shimx64.efi"; then
+        return 0
+    fi
+    # ja assinado por nos? compara com o certificado do MokList? Simplificacao:
+    # sbsign e idempotente o suficiente (remove assinaturas antigas do arquivo).
+    sbsign --key "$KEYDIR/mok.key" --cert "$KEYDIR/mok.crt" \
+        --output "$f.walos-tmp" "$f" >/dev/null 2>&1
+    mv "$f.walos-tmp" "$f"
+}
+
+for kernel in /boot/vmlinuz-*; do
+    [ -e "$kernel" ] && sign_file "$kernel"
+done
+
+for grub in "$ESP"/EFI/*/grubx64.efi; do
+    [ -e "$grub" ] && sign_file "$grub"
+done
+
+exit 0

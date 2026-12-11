@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# WalOS - aplica o tema (Look and Feel), papel de parede e cores na
+# primeira sessao do usuario. Roda uma unica vez.
+set -euo pipefail
+
+MARK="${XDG_CONFIG_HOME:-$HOME/.config}/walos-initialized"
+[ -e "$MARK" ] && exit 0
+
+# Aplica o Look and Feel completo (painel, icone do menu, wallpaper, cores).
+if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then
+    plasma-apply-lookandfeel org.walos.desktop >/dev/null 2>&1 || true
+fi
+
+if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+    plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
+fi
+
+if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    plasma-apply-wallpaperimage \
+        /usr/share/wallpapers/WalOS/contents/images/1920x1080.jpg \
+        >/dev/null 2>&1 || true
+fi
+
+# Garante o Look and Feel persistido no kdeglobals do usuario.
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.walos.desktop 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme WalOS-Breeze 2>/dev/null || true
+fi
+
+mkdir -p "$(dirname "$MARK")"
+touch "$MARK"

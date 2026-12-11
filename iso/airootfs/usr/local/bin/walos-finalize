@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# WalOS - finalizacao do sistema instalado (roda dentro do chroot alvo,
+# depois do modulo grubcfg e antes do bootloader).
+set -euo pipefail
+
+SHARE=/usr/local/share/walos
+log() { printf '\n[WalOS/finalize] %s\n' "$*"; }
+
+# --------------------------------------------------------------------------
+# 1. initramfs do sistema alvo
+# --------------------------------------------------------------------------
+log "Configurando mkinitcpio..."
+install -m 644 "$SHARE/files/mkinitcpio.conf" /etc/mkinitcpio.conf
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+
+if pacman -Qq nvidia-open-dkms >/dev/null 2>&1 || pacman -Qq nvidia-dkms >/dev/null 2>&1; then
+    if compgen -G "/lib/modules/*/updates/dkms/nvidia.ko*" >/dev/null 2>&1; then
+        log "NVIDIA presente: incluindo modulos no initramfs."
+        sed -i 's|^MODULES=.*|MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)|' /etc/mkinitcpio.conf
+    else
+        log "AVISO: modulos NVIDIA do DKMS ainda nao foram compilados; initramfs sem NVIDIA."
+    fi
+fi
+
+mkinitcpio -P
+
+# --------------------------------------------------------------------------
+# 2. /etc/default/grub (identidade WalOS)
+# --------------------------------------------------------------------------
+log "Escrevendo /etc/default/grub..."
+NVIDIA_PARAM=""
+if pacman -Qq nvidia-open-dkms >/dev/null 2>&1 || pacman -Qq nvidia-dkms >/dev/null 2>&1; then
+    NVIDIA_PARAM=" nvidia_drm.modeset=1"
+fi
+
+cat > /etc/default/grub <<EOF
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+GRUB_TIMEOUT_STYLE=menu
+GRUB_DISTRIBUTOR="WalOS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 nowatchdog${NVIDIA_PARAM}"
+GRUB_CMDLINE_LINUX=""
+GRUB_PRELOAD_MODULES="part_gpt part_msdos"
+GRUB_GFXMODE=auto
+GRUB_GFXPAYLOAD_LINUX=keep
+GRUB_DISABLE_OS_PROBER=false
+GRUB_DISABLE_RECOVERY=true
+GRUB_ENABLE_CRYPTODISK=y
+EOF
+
+# --------------------------------------------------------------------------
+# 3. Servicos
+# --------------------------------------------------------------------------
+log "Habilitando servicos..."
+for unit in NetworkManager.service bluetooth.service sddm.service \
+            fstrim.timer systemd-timesyncd.service ananicy-cpp.service \
+            power-profiles-daemon.service; do
+    if systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q .; then
+        systemctl enable "$unit" >/dev/null 2>&1 || true
+    fi
+done
+
+# --------------------------------------------------------------------------
+# 4. Identidade do sistema
+# --------------------------------------------------------------------------
+log "Ajustando identidade..."
+echo "walos" > /etc/hostname
+cat > /etc/hosts <<'EOF'
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   walos.localdomain walos
+EOF
+
+# machine-id novo a cada instalacao
+rm -f /etc/machine-id
+touch /etc/machine-id
+
+install -d -m 755 /etc/walos
+
+# --------------------------------------------------------------------------
+# 5. Remocao de tudo que era exclusivo da midia live
+# --------------------------------------------------------------------------
+log "Limpando residuos da midia live..."
+userdel -r walos >/dev/null 2>&1 || true
+rm -rf /home/walos
+
+rm -f /etc/sudoers.d/10-walos-live
+rm -f /etc/sddm.conf.d/20-walos-live.conf
+rm -f /etc/xdg/autostart/walos-live-installer.desktop
+rm -f /etc/walos/live-media
+rm -f /usr/share/applications/walos-installer.desktop
+rm -f /home/*/Desktop/walos-installer.desktop
+rm -f /root/.automated_script.sh
+rm -rf /etc/calamares
+
+# cache de pacotes do live nao deve ir para o sistema final
+rm -rf /var/cache/pacman/pkg/*
+rm -rf /var/lib/pacman/sync/*.part 2>/dev/null || true
+
+# --------------------------------------------------------------------------
+# 6. Marca de instalacao
+# --------------------------------------------------------------------------
+date -Iseconds > /etc/walos/installed
+
+log "Finalizacao concluida."

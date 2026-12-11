@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# WalOS - habilita Secure Boot no sistema instalado.
+#
+# Modelo shim + MOK (o mesmo usado por Ubuntu/CachyOS):
+#   1. gera um par de chaves exclusivo desta instalacao;
+#   2. assina GRUB e o kernel com essa chave;
+#   3. instala o shim (assinado pela Microsoft) como primeiro estagio;
+#   4. pergunta a SENHA MOK ao usuario e registra o certificado no MokList.
+#
+# No primeiro boot com Secure Boot ligado o MokManager pede essa senha para
+# confirmar a chave do WalOS.
+#
+# Modos:
+#   walos-secureboot prompt    -> roda na midia live (abre o dialogo da senha)
+#   walos-secureboot internal  -> roda dentro do chroot do sistema instalado
+set -euo pipefail
+
+KEYDIR=/etc/walos/secureboot
+ESP=/boot/efi
+SHIMDIR=/usr/share/shim-signed
+BOOTID="walos"
+
+log() { printf '\n[WalOS/secureboot] %s\n' "$*"; }
+warn() { printf '\n[WalOS/secureboot] AVISO: %s\n' "$*" >&2; }
+
+# ==========================================================================
+# ETAPA 1 - fora do chroot: pergunta a senha na sessao live
+# ==========================================================================
+ask_mok_password() {
+    local p1 p2
+
+    if [ -n "${WALOS_MOK_PASSWORD:-}" ]; then
+        printf '%s' "$WALOS_MOK_PASSWORD"
+        return 0
+    fi
+
+    if command -v kdialog >/dev/null 2>&1; then
+        p1="$(kdialog --title 'WalOS - Secure Boot' \
+              --password 'Defina a senha MOK do WalOS.
+
+Ela sera pedida UMA vez no proximo boot, na tela azul do MokManager,
+para confirmar a chave de seguranca do sistema.
+
+Minimo de 6 caracteres.' 2>/dev/null || true)"
+        if [ -n "${p1:-}" ] && [ ${#p1} -ge 6 ]; then
+            p2="$(kdialog --title 'WalOS - Secure Boot' \
+                  --password 'Repita a senha MOK:' 2>/dev/null || true)"
+            if [ "$p1" = "${p2:-}" ]; then
+                printf '%s' "$p1"
+                return 0
+            fi
+        fi
+    fi
+
+    if command -v zenity >/dev/null 2>&1; then
+        p1="$(zenity --password --title='WalOS - Secure Boot' 2>/dev/null || true)"
+        if [ -n "${p1:-}" ]; then
+            printf '%s' "$p1"
+            return 0
+        fi
+    fi
+
+    # Ultimo recurso: senha aleatoria (fica salva em /root do sistema instalado)
+    p1="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12)"
+    printf '%s' "$p1"
+}
+
+if [ "${1:-prompt}" = "prompt" ]; then
+    ROOT=""
+    for d in /tmp/calamares-root-*; do
+        [ -d "$d/etc" ] && ROOT="$d" && break
+    done
+
+    if [ -z "$ROOT" ]; then
+        warn "Raiz do sistema instalado nao encontrada - Secure Boot nao configurado."
+        exit 0
+    fi
+
+    log "Solicitando a senha MOK..."
+    MOK_PASSWORD="$(ask_mok_password)"
+    printf '%s' "$MOK_PASSWORD" > "$ROOT/walos-mok.pw"
+    chmod 600 "$ROOT/walos-mok.pw"
+    unset MOK_PASSWORD
+
+    set +e
+    chroot "$ROOT" /usr/local/bin/walos-secureboot internal
+    rc=$?
+    set -e
+    rm -f "$ROOT/walos-mok.pw"
+    exit $rc
+fi
+
+# ==========================================================================
+# ETAPA 2 - dentro do chroot: chaves, assinatura, shim e MOK
+# ==========================================================================
+if [ ! -d "$ESP/EFI" ]; then
+    ESP="$(findmnt -n -o TARGET /boot/efi 2>/dev/null || true)"
+fi
+if [ ! -d "$ESP/EFI" ]; then
+    warn "ESP nao encontrada em /boot/efi - Secure Boot nao configurado."
+    exit 0
+fi
+log "ESP: $ESP"
+
+if [ -s /walos-mok.pw ]; then
+    MOK_PASSWORD="$(cat /walos-mok.pw)"
+    rm -f /walos-mok.pw
+else
+    MOK_PASSWORD="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12)"
+fi
+
+# --- chaves ---------------------------------------------------------------
+install -d -m 700 "$KEYDIR"
+if [ ! -s "$KEYDIR/mok.key" ] || [ ! -s "$KEYDIR/mok.crt" ]; then
+    log "Gerando par de chaves MOK exclusivo desta instalacao..."
+    openssl req -new -x509 -newkey rsa:4096 -nodes -sha256 -days 3650 \
+        -subj "/CN=WalOS Secure Boot (MOK)/O=WalOS/" \
+        -addext "basicConstraints=critical,CA:FALSE" \
+        -addext "keyUsage=critical,digitalSignature" \
+        -addext "extendedKeyUsage=codeSigning" \
+        -keyout "$KEYDIR/mok.key" -out "$KEYDIR/mok.crt" >/dev/null 2>&1
+    chmod 600 "$KEYDIR/mok.key"
+    chmod 644 "$KEYDIR/mok.crt"
+fi
+
+# --- assinatura -----------------------------------------------------------
+sign_file() {
+    local f="$1"
+    [ -s "$f" ] || return 0
+    # Nunca reassinar o shim (destruiria a assinatura Microsoft)
+    if [ -f "$SHIMDIR/shimx64.efi" ] && cmp -s "$f" "$SHIMDIR/shimx64.efi"; then
+        return 0
+    fi
+    if sbsign --key "$KEYDIR/mok.key" --cert "$KEYDIR/mok.crt" \
+            --output "$f.walos-tmp" "$f" >/dev/null 2>&1; then
+        mv "$f.walos-tmp" "$f"
+        printf '  assinado: %s\n' "$f"
+    else
+        rm -f "$f.walos-tmp"
+        warn "falha ao assinar $f"
+    fi
+}
+
+log "Assinando carregadores EFI e kernels..."
+for grub in "$ESP"/EFI/*/grubx64.efi; do
+    [ -e "$grub" ] && sign_file "$grub"
+done
+for kernel in /boot/vmlinuz-*; do
+    [ -e "$kernel" ] && sign_file "$kernel"
+done
+for efi in "$ESP"/EFI/systemd/systemd-bootx64.efi /usr/lib/fwupd/efi/fwupd*.efi; do
+    [ -e "$efi" ] && sign_file "$efi"
+done
+
+# --- shim + MokManager ----------------------------------------------------
+if [ ! -s "$SHIMDIR/shimx64.efi" ]; then
+    warn "pacote shim-signed ausente - Secure Boot MOK nao configurado."
+    exit 0
+fi
+
+log "Instalando shim e MokManager..."
+install -d "$ESP/EFI/$BOOTID"
+install -m 644 "$SHIMDIR/shimx64.efi" "$ESP/EFI/$BOOTID/shimx64.efi"
+install -m 644 "$SHIMDIR/mmx64.efi"  "$ESP/EFI/$BOOTID/mmx64.efi"
+[ -s "$SHIMDIR/fbx64.efi" ] && install -m 644 "$SHIMDIR/fbx64.efi" "$ESP/EFI/$BOOTID/fbx64.efi"
+install -m 644 "$KEYDIR/mok.crt" "$ESP/EFI/$BOOTID/walos-mok.cer"
+install -m 644 "$KEYDIR/mok.crt" "$ESP/walos-mok.cer"
+
+# Fallback removivel: shim em EFI/BOOT + copia assinada do GRUB
+if [ -s "$ESP/EFI/$BOOTID/grubx64.efi" ]; then
+    install -d "$ESP/EFI/BOOT"
+    install -m 644 "$SHIMDIR/shimx64.efi" "$ESP/EFI/BOOT/BOOTX64.EFI"
+    install -m 644 "$SHIMDIR/mmx64.efi"  "$ESP/EFI/BOOT/mmx64.efi"
+    install -m 644 "$ESP/EFI/$BOOTID/grubx64.efi" "$ESP/EFI/BOOT/grubx64.efi"
+    [ -s "$ESP/EFI/$BOOTID/grub.cfg" ] && \
+        install -m 644 "$ESP/EFI/$BOOTID/grub.cfg" "$ESP/EFI/BOOT/grub.cfg"
+fi
+
+# --- entrada de boot apontando para o shim --------------------------------
+# O grub-install (modulo bootloader do Calamares) cria a entrada "walos"
+# apontando para grubx64.efi. Com Secure Boot ligado, o firmware precisa
+# carregar o shim (assinado pela Microsoft), que por sua vez carrega o GRUB
+# assinado pela chave do WalOS. Removemos a entrada antiga e criamos uma
+# entrada "WalOS" apontando para o shim.
+log "Registrando entrada de boot do WalOS (shim)..."
+ESP_DEV="$(findmnt -n -o SOURCE "$ESP" 2>/dev/null || true)"
+if [ -n "$ESP_DEV" ] && command -v efibootmgr >/dev/null 2>&1; then
+    DISK_NAME="$(lsblk -no PKNAME "$ESP_DEV" 2>/dev/null | head -n1 || true)"
+    PART_NUM="$(lsblk -no PARTN "$ESP_DEV" 2>/dev/null | head -n1 || true)"
+
+    # Remove entradas antigas com rotulo "walos"/"WalOS"
+    while IFS= read -r line; do
+        case "$line" in
+            Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]*) ;;
+            *) continue ;;
+        esac
+        num="${line:4:4}"
+        label="${line:8}"
+        label="${label#\*}"
+        label="${label# }"
+        label="${label%%$'\t'*}"
+        label="${label% }"
+        if [ "${label,,}" = "walos" ]; then
+            efibootmgr -b "$num" -B >/dev/null 2>&1 || true
+        fi
+    done < <(efibootmgr 2>/dev/null || true)
+
+    if [ -n "$DISK_NAME" ] && [ -n "$PART_NUM" ]; then
+        efibootmgr -c -d "/dev/$DISK_NAME" -p "$PART_NUM" \
+            -L "WalOS" -l "\\EFI\\$BOOTID\\shimx64.efi" >/dev/null 2>&1 || \
+            warn "efibootmgr falhou (o firmware pode nao aceitar NVRAM agora)."
+    fi
+fi
+
+# --- enrolamento MOK ------------------------------------------------------
+printf '%s\n' "$MOK_PASSWORD" > /root/walos-mok-password.txt
+chmod 600 /root/walos-mok-password.txt
+
+log "Registrando chave MOK (senha pedida no proximo boot)..."
+if [ -s /sys/firmware/efi/efivars ] || [ -d /sys/firmware/efi/efivars ]; then
+    if printf '%s\n%s\n' "$MOK_PASSWORD" "$MOK_PASSWORD" | \
+            mokutil --import "$ESP/EFI/$BOOTID/walos-mok.cer" >/dev/null 2>&1; then
+        log "Chave MOK registrada. A senha tambem foi salva em /root/walos-mok-password.txt"
+    else
+        warn "mokutil falhou. Chave disponivel em $ESP/EFI/$BOOTID/walos-mok.cer"
+        warn "Senha salva em /root/walos-mok-password.txt"
+    fi
+else
+    warn "efivars indisponivel no chroot; chave salva em $ESP/EFI/$BOOTID/walos-mok.cer"
+fi
+unset MOK_PASSWORD
+
+# --- hook de reassinatura -------------------------------------------------
+log "Instalando hook de reassinatura automatica..."
+install -d /etc/pacman.d/hooks
+cat > /etc/pacman.d/hooks/95-walos-sign.hook <<'EOF'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-cachyos
+Target = linux-cachyos-*
+Target = grub
+Target = shim-signed
+
+[Action]
+Description = WalOS: reassinando kernel/GRUB para Secure Boot...
+When = PostTransaction
+Exec = /usr/local/bin/walos-sign
+EOF
+
+date -Iseconds > /etc/walos/secureboot/enabled 2>/dev/null || true
+log "Secure Boot configurado."

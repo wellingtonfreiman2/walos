@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+#
+# WalOS - Central de Jogos
+# Instalador dos aplicativos de jogos e do pacote de desempenho do WalOS.
+#
+# Uso:
+#   walos-gaming-setup            -> menu interativo
+#   walos-gaming-setup --all      -> instala o conjunto recomendado completo
+#
+set -uo pipefail
+
+TITLE="WalOS - Central de Jogos"
+SELF="$(readlink -f "$0")"
+
+# ---------------------------------------------------------------------------
+# Reexecuta dentro de um terminal quando aberto pelo menu
+# ---------------------------------------------------------------------------
+if [ ! -t 1 ] && [ -z "${WALOS_GAMING_TERM:-}" ] && command -v konsole >/dev/null 2>&1; then
+    export WALOS_GAMING_TERM=1
+    exec konsole --hide-menubar -e "$SELF" "$@"
+fi
+
+HAS_KD="$(command -v kdialog >/dev/null 2>&1 && echo yes || echo no)"
+HAS_WT="$(command -v whiptail >/dev/null 2>&1 && echo yes || echo no)"
+
+ui_msg() {
+    if [ "$HAS_KD" = yes ]; then kdialog --title "$TITLE" --msgbox "$1" 2>/dev/null
+    elif [ "$HAS_WT" = yes ]; then whiptail --title "$TITLE" --msgbox "$1" 20 78
+    else printf '\n== %s ==\n%s\n' "$TITLE" "$1"; fi
+}
+
+ui_yesno() {
+    if [ "$HAS_KD" = yes ]; then kdialog --title "$TITLE" --yesno "$1" 2>/dev/null
+    elif [ "$HAS_WT" = yes ]; then whiptail --title "$TITLE" --yesno "$1" 20 78
+    else printf '%s [s/N] ' "$1"; read -r a; [[ $a == [sSyY] ]]; fi
+}
+
+ui_menu() {
+    local prompt="$1"; shift
+    if [ "$HAS_KD" = yes ]; then kdialog --title "$TITLE" --menu "$prompt" "$@" 2>/dev/null
+    elif [ "$HAS_WT" = yes ]; then whiptail --title "$TITLE" --menu "$prompt" 24 78 12 "$@" 3>&1 1>&2 2>&3
+    else printf '%s\n' "$prompt"; return 1; fi
+}
+
+ui_checklist() {
+    local prompt="$1"; shift
+    if [ "$HAS_KD" = yes ]; then kdialog --title "$TITLE" --checklist "$prompt" "$@" 2>/dev/null
+    elif [ "$HAS_WT" = yes ]; then whiptail --title "$TITLE" --checklist "$prompt" 26 90 14 "$@" 3>&1 1>&2 2>&3
+    else return 1; fi
+}
+
+say() { printf '\n[WalOS] %s\n' "$*"; }
+
+# ---------------------------------------------------------------------------
+# Deteccao basica
+# ---------------------------------------------------------------------------
+is_nvidia() { lspci 2>/dev/null | grep -Eqi '(vga|3d|display).*nvidia'; }
+is_amd_gpu() { lspci 2>/dev/null | grep -Eqi '(vga|3d|display).*amd/ati|advanced micro devices'; }
+
+multilib_ok() { grep -qE '^\[multilib\]' /etc/pacman.conf 2>/dev/null; }
+
+# ---------------------------------------------------------------------------
+# Instalacao
+# ---------------------------------------------------------------------------
+install_repo() {
+    local -a pkgs=("$@")
+    [ ${#pkgs[@]} -eq 0 ] && return 0
+    say "Instalando (repositorios): ${pkgs[*]}"
+    sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+}
+
+install_aur() {
+    local -a pkgs=("$@")
+    [ ${#pkgs[@]} -eq 0 ] && return 0
+
+    if ! command -v paru >/dev/null 2>&1; then
+        say "paru nao encontrado - instalando..."
+        sudo pacman -S --needed --noconfirm paru || {
+            ui_msg "Nao foi possivel instalar o paru. Instale manualmente e tente novamente."
+            return 1
+        }
+    fi
+
+    say "Instalando (AUR): ${pkgs[*]}"
+    paru -S --needed --noconfirm "${pkgs[@]}"
+}
+
+install_group() {
+    local label="$1"; shift
+    local -a repo_pkgs=()
+    local -a aur_pkgs=()
+    local p
+
+    for p in "$@"; do
+        case "$p" in
+            aur:*) aur_pkgs+=("${p#aur:}") ;;
+            *)     repo_pkgs+=("$p") ;;
+        esac
+    done
+
+    if ! ui_yesno "Instalar: $label ?
+
+Pacotes: ${repo_pkgs[*]:-nenhum} ${aur_pkgs[*]:+ + AUR: ${aur_pkgs[*]}}"; then
+        return 0
+    fi
+
+    install_repo "${repo_pkgs[@]}" || ui_msg "Houve falhas ao instalar parte dos pacotes. Veja o log no terminal."
+    if [ ${#aur_pkgs[@]} -gt 0 ]; then
+        install_aur "${aur_pkgs[@]}" || ui_msg "Falha em pacotes AUR (verifique o terminal)."
+    fi
+    ui_msg "Concluido: $label"
+}
+
+# ---------------------------------------------------------------------------
+# Configuracoes pos-instalacao
+# ---------------------------------------------------------------------------
+write_mangohud_config() {
+    command -v mangohud >/dev/null 2>&1 || return 0
+    mkdir -p "$HOME/.config/MangoHud"
+    cat > "$HOME/.config/MangoHud/MangoHud.conf" <<'EOF'
+# WalOS - MangoHud
+fps
+frametime
+frame_timing
+gpu_stats
+gpu_temp
+gpu_power
+gpu_clock
+cpu_stats
+cpu_temp
+cpu_mhz
+ram
+vram
+position=top-left
+font_size=18
+background_alpha=0.45
+round_corners=10
+toggle_fps_limit=F1
+toggle_logging=F2
+EOF
+    say "MangoHud configurado em ~/.config/MangoHud/MangoHud.conf"
+}
+
+enable_perf_services() {
+    local unit
+    for unit in ananicy-cpp.service fstrim.timer power-profiles-daemon.service; do
+        if systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q .; then
+            sudo systemctl enable --now "$unit" >/dev/null 2>&1 || true
+        fi
+    done
+}
+
+show_tips() {
+    ui_msg "Dicas do WalOS para jogos:
+
+1) Steam -> Propriedades -> Opcoes de inicializacao:
+   mangohud %command%              (overlay do MangoHud)
+   gamemoderun %command%           (GameMode)
+   gamemoderun mangohud %command%  (os dois)
+
+2) overlay do MangoHud em tempo real:
+   Shift+F12 alterna o overlay
+   F1 limita FPS / F2 grava log
+
+3) Goverlay (interface grafica do MangoHud):
+   menu Iniciar -> Goverlay
+
+4) Drivers NVIDIA ja vem com o modulo aberto (nvidia-open-dkms).
+   Para ver a GPU em tempo real: nvtop
+
+5) Kernel: linux-cachyos (BORE + sched-ext). Schedulers extras:
+   scx_lavd, scx_bpfland (pacote scx-scheds)."
+}
+
+# ---------------------------------------------------------------------------
+# Grupos
+# ---------------------------------------------------------------------------
+group_essential() {
+    local -a pkgs=(
+        steam lutris gamemode lib32-gamemode
+        mangohud lib32-mangohud goverlay
+        gamescope lib32-gamescope
+        vulkan-icd-loader lib32-vulkan-icd-loader vulkan-tools mesa-utils
+        lib32-mesa lib32-libglvnd vkd3d lib32-vkd3d
+        wine-cachyos winetricks umu-launcher
+    )
+    if is_nvidia; then
+        pkgs+=(lib32-nvidia-utils opencl-nvidia lib32-opencl-nvidia)
+    fi
+    install_group "Pacote essencial de jogos" "${pkgs[@]}"
+    write_mangohud_config
+}
+
+group_latest_overlays() {
+    # MangoHud mais recente = git (AUR); Goverlay mais recente = goverlay-git
+    install_group "Overlays mais recentes (MangoHud git + Goverlay git)" \
+        aur:mangohud-git aur:lib32-mangohud-git goverlay-git
+    write_mangohud_config
+}
+
+group_launchers() {
+    install_group "Launchers extras" \
+        heroic-games-launcher-bin faugus-launcher protonup-qt
+}
+
+group_monitoring() {
+    local -a pkgs=(nvtop htop)
+    if is_nvidia; then
+        pkgs+=(nvidia-settings)
+    elif is_amd_gpu; then
+        pkgs+=(lact)
+    fi
+    install_group "Monitoramento de hardware" "${pkgs[@]}"
+}
+
+group_performance() {
+    install_group "Pacote de desempenho do WalOS" \
+        cachyos-settings ananicy-cpp cachyos-ananicy-rules scx-scheds \
+        zram-generator irqbalance power-profiles-daemon
+    enable_perf_services
+}
+
+# ---------------------------------------------------------------------------
+# Instalacao completa
+# ---------------------------------------------------------------------------
+install_all() {
+    say "Instalando conjunto recomendado do WalOS..."
+    group_essential_yes
+    install_repo goverlay-git mangohud lib32-mangohud || true
+    install_repo heroic-games-launcher-bin faugus-launcher protonup-qt || true
+    install_repo nvtop htop || true
+    install_repo cachyos-settings ananicy-cpp cachyos-ananicy-rules scx-scheds \
+        zram-generator irqbalance power-profiles-daemon || true
+    if is_nvidia; then
+        install_repo nvidia-settings || true
+    elif is_amd_gpu; then
+        install_repo lact || true
+    fi
+    write_mangohud_config
+    enable_perf_services
+    show_tips
+}
+
+group_essential_yes() {
+    local -a pkgs=(
+        steam lutris gamemode lib32-gamemode
+        mangohud lib32-mangohud goverlay
+        gamescope lib32-gamescope
+        vulkan-icd-loader lib32-vulkan-icd-loader vulkan-tools mesa-utils
+        lib32-mesa lib32-libglvnd vkd3d lib32-vkd3d
+        wine-cachyos winetricks umu-launcher
+    )
+    if is_nvidia; then
+        pkgs+=(lib32-nvidia-utils opencl-nvidia lib32-opencl-nvidia)
+    fi
+    install_repo "${pkgs[@]}"
+}
+
+# ---------------------------------------------------------------------------
+# Entrada
+# ---------------------------------------------------------------------------
+if [ "${1:-}" = "--all" ]; then
+    install_all
+    exit 0
+fi
+
+if ! multilib_ok; then
+    ui_msg "AVISO: o repositorio [multilib] nao esta habilitado em /etc/pacman.conf.
+
+Steam/Wine (32 bits) precisam dele. O WalOS habilita por padrao, mas se voce
+removeu, reative antes de continuar."
+fi
+
+while :; do
+    choice="$(ui_menu "O que deseja instalar?
+
+Kernel CachyOS, MangoHud, Goverlay e drivers ja vem no WalOS.
+Aqui voce instala os aplicativos de jogos e ajustes extras." \
+        1 "Essencial: Steam, Lutris, MangoHud, GameMode, Wine, Vulkan" \
+        2 "Overlays mais recentes (MangoHud git + Goverlay git)" \
+        3 "Launchers extras: Heroic, Faugus, ProtonUp-Qt" \
+        4 "Monitoramento: nvtop / LACT / nvidia-settings" \
+        5 "Desempenho: ananicy, scx-scheds, zram, cachyos-settings" \
+        6 "Instalar TUDO (recomendado)" \
+        7 "Sair")" || exit 0
+
+    case "$choice" in
+        1) group_essential ;;
+        2) group_latest_overlays ;;
+        3) group_launchers ;;
+        4) group_monitoring ;;
+        5) group_performance ;;
+        6) install_all ;;
+        7|"") exit 0 ;;
+    esac
+done

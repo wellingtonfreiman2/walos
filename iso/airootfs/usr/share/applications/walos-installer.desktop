@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar o WalOS
+Name[pt_BR]=Instalar o WalOS
+Comment=Iniciar o instalador do WalOS
+Exec=/usr/local/bin/walos-installer-launcher
+Icon=walos-installer
+Terminal=false
+Categories=System;
+StartupNotify=true

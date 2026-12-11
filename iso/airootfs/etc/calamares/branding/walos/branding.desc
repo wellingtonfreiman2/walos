@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: CC0-1.0
+#
+# Branding do instalador do WalOS.
+---
+componentName: walos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+
+windowExpanding: normal
+windowSize: 1080px,560px
+windowPlacement: center
+
+# Sidebar tradicional (logo + etapas) a esquerda.
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: WalOS
+    shortProductName: WalOS
+    version: "rolling"
+    shortVersion: "rolling"
+    versionedName: WalOS
+    shortVersionedName: WalOS
+    bootloaderEntryName: WalOS
+
+images:
+    productLogo: "logo.png"
+    productIcon: "icon.png"
+    productWelcome: "welcome.png"
+
+style:
+    SidebarBackground: "#10243d"
+    SidebarText: "#eaf2fb"
+    SidebarTextCurrent: "#10243d"
+    SidebarBackgroundCurrent: "#8ec5ff"
+
+# Sem slideshow: a instalacao offline e rapida e o Calamares mostra o
+# progresso normalmente.

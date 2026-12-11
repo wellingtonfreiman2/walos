@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+#
+# WalOS - verificacao estatica do perfil (roda em qualquer Linux)
+#
+# Uso:
+#   ./verify.sh                 # tudo menos baixar bancos de pacotes
+#   ./verify.sh --packages      # tambem valida nomes de pacotes (internet)
+#   ./verify.sh --shellcheck    # roda shellcheck, se instalado
+#
+set -uo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR" || exit 1
+
+DO_PACKAGES=0
+DO_SHELLCHECK=0
+for arg in "$@"; do
+    case "$arg" in
+        --packages) DO_PACKAGES=1 ;;
+        --shellcheck) DO_SHELLCHECK=1 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+        *) echo "opcao desconhecida: $arg" >&2; exit 2 ;;
+    esac
+done
+
+FAIL=0
+pass() { printf '  \033[32mok\033[0m   %s\n' "$*"; }
+fail() { printf '  \033[31mFALHA\033[0m %s\n' "$*"; FAIL=1; }
+section() { printf '\n\033[1;34m== %s ==\033[0m\n' "$*"; }
+
+# --------------------------------------------------------------------------
+section "Arquivos obrigatorios"
+# --------------------------------------------------------------------------
+REQUIRED=(
+    iso/profiledef.sh
+    iso/packages.x86_64
+    iso/pacman.conf
+    iso/syslinux/syslinux.cfg
+    iso/syslinux/archiso_head.cfg
+    iso/syslinux/archiso_sys.cfg
+    iso/syslinux/archiso_sys-linux.cfg
+    iso/syslinux/archiso_tail.cfg
+    iso/efiboot/loader/loader.conf
+    iso/efiboot/loader/entries/01-walos-linux.conf
+    iso/efiboot/loader/entries/02-walos-linux-nomodeset.conf
+    iso/airootfs/etc/os-release
+    iso/airootfs/etc/pacman.conf
+    iso/airootfs/etc/sddm.conf.d/10-walos.conf
+    iso/airootfs/etc/calamares/settings.conf
+    iso/airootfs/etc/calamares/branding/walos/branding.desc
+    iso/airootfs/usr/local/bin/walos-install-target
+    iso/airootfs/usr/local/bin/walos-finalize
+    iso/airootfs/usr/local/bin/walos-secureboot
+    iso/airootfs/usr/local/bin/walos-sign
+    iso/airootfs/usr/local/bin/walos-cleanup
+    iso/airootfs/usr/local/bin/walos-gaming-setup
+    iso/airootfs/root/customize_airootfs.sh
+    iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/metadata.json
+    iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+    iso/airootfs/usr/share/wallpapers/WalOS/metadata.json
+    iso/airootfs/usr/share/sddm/themes/walos/Main.qml
+    iso/airootfs/usr/share/sddm/themes/walos/theme.conf
+)
+for f in "${REQUIRED[@]}"; do
+    [ -e "$f" ] && pass "$f" || fail "faltando: $f"
+done
+
+# Assets do menu/parede
+for size in 16 22 24 32 48 64 128 256 512; do
+    f="iso/airootfs/usr/share/icons/WalOS-Breeze/apps/$size/walos-logo.png"
+    [ -s "$f" ] && pass "$f" || fail "faltando: $f"
+done
+for res in 1344x756 1920x1080 2560x1440; do
+    f="iso/airootfs/usr/share/wallpapers/WalOS/contents/images/$res.jpg"
+    [ -s "$f" ] && pass "$f" || fail "faltando: $f"
+done
+
+# --------------------------------------------------------------------------
+section "Sintaxe Bash (bash -n)"
+# --------------------------------------------------------------------------
+while IFS= read -r -d '' script; do
+    if head -n1 "$script" | grep -qE '(^#!/.*(bash|sh))|(^#!/usr/bin/env (bash|sh))'; then
+        if bash -n "$script" 2>/tmp/walos-sh.err; then
+            pass "${script#./}"
+        else
+            fail "${script#./}"
+            sed 's/^/       /' /tmp/walos-sh.err
+        fi
+    fi
+done < <(find . -path ./work -prune -o -path ./out -prune -o -type f -print0)
+
+# --------------------------------------------------------------------------
+section "JSON"
+# --------------------------------------------------------------------------
+while IFS= read -r -d '' json; do
+    if python3 -m json.tool "$json" >/dev/null 2>&1; then
+        pass "${json#./}"
+    else
+        fail "${json#./}"
+    fi
+done < <(find iso/airootfs -name '*.json' -print0)
+
+# --------------------------------------------------------------------------
+section "YAML"
+# --------------------------------------------------------------------------
+if python3 -c 'import yaml' >/dev/null 2>&1; then
+    while IFS= read -r -d '' yml; do
+        if python3 - "$yml" <<'PY'
+import sys, yaml
+with open(sys.argv[1], encoding="utf-8") as fh:
+    list(yaml.safe_load_all(fh))
+PY
+        then
+            pass "${yml#./}"
+        else
+            fail "${yml#./}"
+        fi
+    done < <(find iso/airootfs/etc/calamares -name '*.conf' -o -name 'branding.desc' | tr '\n' '\0')
+else
+    echo "  (PyYAML ausente - etapa ignorada)"
+fi
+
+# --------------------------------------------------------------------------
+section "JavaScript do layout do Plasma"
+# --------------------------------------------------------------------------
+if command -v node >/dev/null 2>&1; then
+    node --check iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
+        && pass "layout.js" || fail "layout.js"
+else
+    echo "  (node ausente - etapa ignorada)"
+fi
+
+# --------------------------------------------------------------------------
+section "Permissoes declaradas no profiledef.sh"
+# --------------------------------------------------------------------------
+while IFS= read -r path; do
+    [ -z "$path" ] && continue
+    if [ -e "iso/airootfs$path" ]; then
+        pass "$path"
+    else
+        fail "permissoes para caminho inexistente: $path"
+    fi
+done < <(grep -oE '\["/[^"]+"\]' iso/profiledef.sh | sed 's/^\["//; s/"\]$//')
+
+# --------------------------------------------------------------------------
+section "Sanidade do conteudo"
+# --------------------------------------------------------------------------
+grep -q 'IgnorePkg.*plasma-discover' iso/airootfs/etc/pacman.conf \
+    && pass "Discover bloqueado no pacman.conf" \
+    || fail "Discover nao esta em IgnorePkg"
+
+grep -q 'LookAndFeelPackage=org.walos.desktop' iso/airootfs/etc/xdg/kdeglobals \
+    && pass "Look and Feel padrao definido" \
+    || fail "Look and Feel padrao ausente em /etc/xdg/kdeglobals"
+
+grep -q '"Id": "org.walos.desktop"' \
+    iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/metadata.json \
+    && pass "metadata.json do Look and Feel consistente" \
+    || fail "Id do Look and Feel inconsistente"
+
+grep -q '^Current=walos' iso/airootfs/etc/sddm.conf.d/10-walos.conf \
+    && pass "tema SDDM WalOS ativo" \
+    || fail "tema SDDM WalOS nao esta ativo"
+
+if grep -Rqs 'p7zip' iso/packages.x86_64 iso/airootfs/usr/local/share/walos/pkglist-target.txt; then
+    fail "p7zip foi renomeado para 7zip no Arch"
+else
+    pass "sem pacotes renomeados (p7zip)"
+fi
+
+if [ -x iso/airootfs/root/customize_airootfs.sh ] || [ -f iso/airootfs/root/customize_airootfs.sh ]; then
+    pass "customize_airootfs.sh presente"
+else
+    fail "customize_airootfs.sh ausente"
+fi
+
+# --------------------------------------------------------------------------
+section "shellcheck"
+# --------------------------------------------------------------------------
+if [ "$DO_SHELLCHECK" = 1 ]; then
+    if command -v shellcheck >/dev/null 2>&1; then
+        while IFS= read -r -d '' script; do
+            if head -n1 "$script" | grep -qE 'bash'; then
+                if shellcheck -S warning "$script"; then
+                    pass "${script#./}"
+                else
+                    fail "${script#./}"
+                fi
+            fi
+        done < <(find iso/airootfs/usr/local/bin build.sh build-docker.sh -type f -print0)
+    else
+        echo "  (shellcheck ausente)"
+    fi
+else
+    echo "  (use --shellcheck para rodar)"
+fi
+
+# --------------------------------------------------------------------------
+section "Pacotes"
+# --------------------------------------------------------------------------
+if [ "$DO_PACKAGES" = 1 ]; then
+    python3 tools/check-packages.py || FAIL=1
+else
+    echo "  (use --packages para validar nomes de pacotes)"
+fi
+
+# --------------------------------------------------------------------------
+printf '\n'
+if [ "$FAIL" -eq 0 ]; then
+    printf '\033[1;32mVerificacao concluida sem erros.\033[0m\n'
+else
+    printf '\033[1;31mVerificacao encontrou problemas.\033[0m\n'
+fi
+exit "$FAIL"

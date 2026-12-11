@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# WalOS - atalho para o instalador completo de jogos
+set -euo pipefail
+exec /usr/local/bin/walos-gaming-setup --all

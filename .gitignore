@@ -1,0 +1,8 @@
+# Saída do build — a ISO (2,4 GB) não vai para o GitHub
+/out/
+/work/
+*.iso
+
+# Cache/tools
+__pycache__/
+*.pyc
