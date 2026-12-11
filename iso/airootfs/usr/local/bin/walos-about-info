@@ -1,0 +1,5 @@
+#!/bin/sh
+# WalOS - credito exibido em Configuracoes > Sobre o sistema (kinfocenter).
+# Linha 1: rotulo. Linha 2: valor.
+echo "Desenvolvido por:"
+echo "Wellington Freiman"

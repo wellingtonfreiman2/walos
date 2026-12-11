@@ -72,6 +72,8 @@ REQUIRED=(
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/images/logo.png
     assets/src/logo-menu.png
+    iso/airootfs/etc/xdg/kcm-about-distrorc
+    iso/airootfs/usr/local/bin/walos-about-info
 )
 for f in "${REQUIRED[@]}"; do
     [ -e "$f" ] && pass "$f" || fail "faltando: $f"
@@ -237,6 +239,14 @@ grep -q 'Inherits=WalOS-Breeze' iso/airootfs/root/customize_airootfs.sh \
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
     && pass "painel opaco e nao flutuante" \
     || fail "painel opaco/nao flutuante ausente no layout"
+
+grep -q '^VERSION_ID="1.0"$' iso/airootfs/etc/os-release \
+    && pass "os-release com VERSION_ID 1.0 (Sobre o sistema)" \
+    || fail "VERSION_ID 1.0 ausente no os-release"
+
+grep -q 'Wellington Freiman' iso/airootfs/usr/local/bin/walos-about-info \
+    && pass "credito Desenvolvido por no Sobre o sistema" \
+    || fail "credito do desenvolvedor ausente no walos-about-info"
 
 # --------------------------------------------------------------------------
 section "shellcheck"
