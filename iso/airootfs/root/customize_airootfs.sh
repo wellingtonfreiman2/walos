@@ -88,7 +88,20 @@ fi
 install -d -m 755 /etc/modprobe.d
 
 # --------------------------------------------------------------------------
-# 7. Plymouth (tela de boot com papel de parede WalOS)
+# 7. Tema de icones Crystalline (padrao; logo do menu preservada via heranca)
+# --------------------------------------------------------------------------
+log "Instalando tema de icones Crystalline..."
+if [ -f /root/icon-themes/Crystalline-20261026.tar.gz ]; then
+    install -d -m 755 /usr/share/icons
+    tar -xzf /root/icon-themes/Crystalline-20261026.tar.gz -C /usr/share/icons
+    # Herda do WalOS-Breeze para o botao do menu continuar com a logo WalOS
+    sed -i 's/^Inherits=.*/Inherits=WalOS-Breeze,breeze,hicolor/' /usr/share/icons/Crystalline/index.theme
+    rm -f /usr/share/icons/Crystalline/check-app-icons.sh
+    rm -rf /root/icon-themes
+fi
+
+# --------------------------------------------------------------------------
+# 8. Plymouth (tela de boot com papel de parede WalOS)
 # --------------------------------------------------------------------------
 # Define o tema padrao e regenera o initramfs do live para embutir o tema
 # (o mkinitcpio do pacstrap roda antes deste ajuste). No sistema instalado,

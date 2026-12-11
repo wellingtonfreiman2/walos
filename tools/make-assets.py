@@ -16,7 +16,7 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageEnhance
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "src"
@@ -207,6 +207,65 @@ def splash_screen(menu: Image.Image) -> None:
     write_png(square(white_on_alpha(menu), 512), out / "logo.png")
 
 
+def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
+    """Menus de boot com arte WalOS:
+    - BIOS (Syslinux): iso/syslinux/splash.png (1024x768, wallpaper
+      escurecido + logo branca no topo; o mkarchiso copia esse nome exato)
+    - UEFI (GRUB) e GRUB do sistema instalado: themes/walos com
+      background.png (wallpaper) + logo.png (branca) usados pelo theme.txt
+    """
+    branco = white_on_alpha(menu)
+
+    # --- Syslinux (BIOS): vesamenu usa modo 640x480 ---
+    W, H = 640, 480
+    orig = wall.convert("RGB")
+    cw = int(orig.size[1] * W / H)  # corte central 4:3
+    x0 = (orig.size[0] - cw) // 2
+    bg = orig.crop((x0, 0, x0 + cw, orig.size[1])).resize((W, H), Image.LANCZOS)
+    bg = ImageEnhance.Brightness(bg).enhance(0.5).convert("RGBA")
+    logo = branco.resize((144, 144), Image.LANCZOS)
+    bg.alpha_composite(logo, ((W - 144) // 2, 28))
+    splash = ROOT / "iso" / "syslinux" / "splash.png"
+    splash.parent.mkdir(parents=True, exist_ok=True)
+    bg.convert("RGB").save(splash, "PNG", optimize=True)
+
+    # --- GRUB (UEFI da ISO + sistema instalado) ---
+    # Fundo escurecido para o menu/logo terem contraste; logo em 256px
+    # (tamanho nativo que o componente image do GRUB exibe).
+    fundo = wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    fundo = ImageEnhance.Brightness(fundo).enhance(0.55)
+    logo_grub = branco.resize((256, 256), Image.LANCZOS)
+    for base in (
+        ROOT / "iso" / "grub" / "themes" / "walos",
+        AIROOTFS / "usr/share/grub/themes/walos",
+    ):
+        base.mkdir(parents=True, exist_ok=True)
+        fundo.save(base / "background.png", "PNG", optimize=True)
+        write_png(logo_grub, base / "logo.png")
+        _sel_tiles(base)
+
+
+def _sel_tiles(base: Path) -> None:
+    """Pixmaps do item selecionado do boot_menu do GRUB (estilo box 9-slice)."""
+    from PIL import ImageDraw
+
+    box = Image.new("RGBA", (480, 56), (0, 0, 0, 0))
+    ImageDraw.Draw(box).rounded_rectangle([0, 0, 479, 55], radius=12, fill=(24, 78, 140, 235))
+    tiles = {
+        "sel_nw.png": box.crop((0, 0, 16, 16)),
+        "sel_n.png": box.crop((100, 0, 116, 16)),
+        "sel_ne.png": box.crop((464, 0, 480, 16)),
+        "sel_w.png": box.crop((0, 20, 16, 36)),
+        "sel_c.png": box.crop((232, 20, 248, 36)),
+        "sel_e.png": box.crop((464, 20, 480, 36)),
+        "sel_sw.png": box.crop((0, 40, 16, 56)),
+        "sel_s.png": box.crop((100, 40, 116, 56)),
+        "sel_se.png": box.crop((464, 40, 480, 56)),
+    }
+    for name, tile in tiles.items():
+        tile.save(base / name, "PNG", optimize=True)
+
+
 def installer_icon(logo: Image.Image) -> None:
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-installer.png")
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-gaming.png")
@@ -228,6 +287,7 @@ def main() -> None:
     sddm_theme(logo, wall)
     plymouth_theme(logo, wall)
     splash_screen(menu)
+    boot_menu_assets(menu, wall)
     installer_icon(logo)
 
     # logo no /usr/share/walos (usado por splash/relatorios)

@@ -40,9 +40,14 @@ REQUIRED=(
     iso/syslinux/archiso_sys.cfg
     iso/syslinux/archiso_sys-linux.cfg
     iso/syslinux/archiso_tail.cfg
-    iso/efiboot/loader/loader.conf
-    iso/efiboot/loader/entries/01-walos-linux.conf
-    iso/efiboot/loader/entries/02-walos-linux-nomodeset.conf
+    iso/syslinux/splash.png
+    iso/grub/grub.cfg
+    iso/grub/fonts/unicode.pf2
+    iso/grub/themes/walos/theme.txt
+    iso/grub/themes/walos/background.png
+    iso/grub/themes/walos/logo.png
+    iso/airootfs/usr/share/grub/themes/walos/theme.txt
+    iso/airootfs/root/icon-themes/Crystalline-20261026.tar.gz
     iso/airootfs/etc/os-release
     iso/airootfs/etc/pacman.conf
     iso/airootfs/etc/sddm.conf.d/10-walos.conf
@@ -212,6 +217,26 @@ grep -q 'Bem-Vindo' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.deskto
 grep -q 'abm' iso/airootfs/usr/local/bin/walos-enable-cachy-repos \
     && pass "deteccao v3 aceita flag abm (AMD)" \
     || fail "deteccao v3 nao aceita abm (AMD ficaria sem v3)"
+
+grep -q 'uefi.grub' iso/profiledef.sh \
+    && pass "boot UEFI via GRUB (menu com logo/fundo)" \
+    || fail "bootmode uefi.grub ausente no profiledef.sh"
+
+grep -q 'MENU BACKGROUND splash.png' iso/syslinux/archiso_head.cfg \
+    && pass "menu BIOS (syslinux) com fundo" \
+    || fail "MENU BACKGROUND ausente no syslinux"
+
+grep -q '^Theme=Crystalline$' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
+    && pass "tema de icones Crystalline padrao" \
+    || fail "tema de icones padrao nao e Crystalline"
+
+grep -q 'Inherits=WalOS-Breeze' iso/airootfs/root/customize_airootfs.sh \
+    && pass "Crystalline herda WalOS-Breeze (logo do menu)" \
+    || fail "heranca da logo do menu ausente no customize"
+
+grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
+    && pass "painel opaco e nao flutuante" \
+    || fail "painel opaco/nao flutuante ausente no layout"
 
 # --------------------------------------------------------------------------
 section "shellcheck"

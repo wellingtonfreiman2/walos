@@ -6,6 +6,11 @@ var panelScreen = panel.screen
 
 panel.height = 2 * Math.ceil(gridUnit * 2.5 / 2)
 
+// Painel fixo na borda (nao flutuante) e opaco (nao transparente)
+panel.floating = false
+panel.floatingApplets = false
+panel.opacity = "opaque"
+
 // Limita a largura do painel em telas ultrawide
 const maximumAspectRatio = 21 / 9;
 if (panel.formFactor === "horizontal") {
