@@ -1,22 +1,21 @@
 /*
     WalOS Store - loja de aplicativos do WalOS
-    Interface Kirigami/QML (backend Python em /usr/local/bin/walos-store).
-    Inspiracao de layout: CachyOS Package Installer (sidebar + hero +
-    cards por categoria), implementacao propria.
+    Interface QtQuick.Controls (backend Python em /usr/local/bin/walos-store).
+    Nenhum componente Kirigami/PC3 e nenhum icone via tema dentro do QML:
+    os icones chegam como caminhos de arquivo resolvidos pelo backend
+    (image://icon trava o engine PyQt neste ambiente).
 */
 
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
-import org.kde.plasma.components as PC3
 
-Kirigami.ApplicationWindow {
+ApplicationWindow {
     id: window
     visible: true
     width: 1120
     height: 760
-    title: i18n("WalOS Store")
+    title: "WalOS Store"
 
     property bool ready: false
     property bool flatpakOn: true
@@ -28,7 +27,7 @@ Kirigami.ApplicationWindow {
     property string currentCategory: ""
     property var installedNative: []
     property var installedFlat: []
-    property var detail: ({})
+    property var detail: ({source: "", id: "", name: "", summary: "", description: "", developer: "", icon: "", repo: "", version: "", installedVersion: "", downloadSize: "", installedSize: "", screenshots: [], installed: false})
     property int lastPage: 0
 
     property bool opRunning: false
@@ -124,72 +123,69 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // ---------------------------------------------------------------
-    // Barra lateral
-    // ---------------------------------------------------------------
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
+        // ---------------------------------------------------------------
+        // Barra lateral
+        // ---------------------------------------------------------------
         Rectangle {
             Layout.preferredWidth: 228
             Layout.fillHeight: true
-            color: Kirigami.Theme.complementaryBackgroundColor
+            color: palette.alternateBase
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.smallSpacing
+                anchors.margins: 12
+                spacing: 4
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: 8
 
-                    Kirigami.Icon {
-                        source: "walos-logo"
-                        implicitWidth: Kirigami.Units.iconSizes.huge
-                        implicitHeight: Kirigami.Units.iconSizes.huge
+                    Image {
+                        source: "file:///usr/share/walos-store/logo.png"
+                        Layout.preferredWidth: 48
+                        Layout.preferredHeight: 48
+                        fillMode: Image.PreserveAspectFit
                     }
 
                     ColumnLayout {
                         spacing: 0
-                        Kirigami.Heading {
+                        Label {
                             text: "WalOS Store"
-                            level: 3
-                            color: Kirigami.Theme.complementaryTextColor
+                            font.bold: true
+                            font.pixelSize: 18
                         }
                         Label {
-                            text: i18n("Loja de aplicativos")
-                            color: Kirigami.Theme.complementaryTextColor
+                            text: "Loja de aplicativos"
                             opacity: 0.7
-                            font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                            font.pixelSize: 13
                         }
                     }
                 }
 
-                Item { Layout.preferredHeight: Kirigami.Units.largeSpacing }
+                Item { Layout.preferredHeight: 12 }
 
-                Kirigami.BasicListItem {
+                ItemDelegate {
                     Layout.fillWidth: true
-                    icon: "go-home"
-                    text: i18n("Explorar")
+                    text: "Explorar"
                     highlighted: stack.currentIndex === 0
                     onClicked: stack.currentIndex = 0
                 }
-                Kirigami.BasicListItem {
+                ItemDelegate {
                     Layout.fillWidth: true
-                    icon: "view-grid"
-                    text: i18n("Navegar")
+                    text: "Navegar"
                     highlighted: stack.currentIndex === 1
                     onClicked: {
                         window.loadAllCurated();
                         stack.currentIndex = 1;
                     }
                 }
-                Kirigami.BasicListItem {
+                ItemDelegate {
                     Layout.fillWidth: true
-                    icon: "dialog-ok-apply"
-                    text: i18n("Instalados")
+                    text: "Instalados"
                     highlighted: stack.currentIndex === 3
                     onClicked: {
                         window.refreshInstalled();
@@ -198,19 +194,17 @@ Kirigami.ApplicationWindow {
                 }
 
                 Label {
-                    Layout.topMargin: Kirigami.Units.largeSpacing
-                    text: i18n("Categorias")
-                    color: Kirigami.Theme.complementaryTextColor
+                    Layout.topMargin: 16
+                    text: "Categorias"
                     opacity: 0.7
-                    font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                    font.pixelSize: 13
                 }
 
                 Repeater {
                     model: window.categoryList
-                    Kirigami.BasicListItem {
+                    ItemDelegate {
                         required property var modelData
                         Layout.fillWidth: true
-                        icon: modelData.icon
                         text: modelData.name
                         highlighted: stack.currentIndex === 2 && window.currentCategory === modelData.name
                         onClicked: window.openCategory(modelData.name)
@@ -221,18 +215,12 @@ Kirigami.ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                    Kirigami.Icon {
-                        source: "flatpak"
-                        implicitWidth: Kirigami.Units.iconSizes.small
-                        implicitHeight: Kirigami.Units.iconSizes.small
-                    }
+                    spacing: 8
                     Label {
-                        text: i18n("Apps Flatpak")
-                        color: Kirigami.Theme.complementaryTextColor
+                        text: "Apps Flatpak"
                         Layout.fillWidth: true
                     }
-                    PC3.Switch {
+                    Switch {
                         checked: window.flatpakOn
                         onToggled: {
                             window.flatpakOn = checked;
@@ -244,10 +232,9 @@ Kirigami.ApplicationWindow {
                 }
 
                 Label {
-                    text: i18n("Versão 1.0")
-                    color: Kirigami.Theme.complementaryTextColor
+                    text: "Versão 1.0"
                     opacity: 0.6
-                    font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                    font.pixelSize: 13
                 }
             }
         }
@@ -260,32 +247,20 @@ Kirigami.ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
 
-            // Cabeçalho com busca
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 3
-                color: Kirigami.Theme.backgroundColor
+                Layout.preferredHeight: 54
+                color: palette.window
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.largeSpacing
-                    anchors.rightMargin: Kirigami.Units.largeSpacing
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
 
-                    PC3.TextField {
+                    TextField {
                         id: searchField
                         Layout.fillWidth: true
-                        placeholderText: i18n("Pesquisar aplicativos e pacotes...")
-                        leftPadding: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
-
-                        Kirigami.Icon {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Kirigami.Units.smallSpacing
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: "search"
-                            implicitWidth: Kirigami.Units.iconSizes.small
-                            implicitHeight: Kirigami.Units.iconSizes.small
-                            opacity: 0.6
-                        }
+                        placeholderText: "Pesquisar aplicativos e pacotes..."
 
                         Timer {
                             id: searchTimer
@@ -306,17 +281,18 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
 
                 // ---------- Página Explorar ----------
-                Controls.ScrollView {
+                ScrollView {
                     contentWidth: availableWidth
                     ColumnLayout {
                         width: parent.width
-                        spacing: Kirigami.Units.largeSpacing
+                        spacing: 20
 
-                        // Hero
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Kirigami.Units.gridUnit * 7
-                            radius: Kirigami.Units.largeSpacing
+                            Layout.preferredHeight: 170
+                            Layout.margins: 16
+                            Layout.bottomMargin: 0
+                            radius: 12
                             gradient: Gradient {
                                 GradientStop { position: 0.0; color: "#0f766e" }
                                 GradientStop { position: 1.0; color: "#1d4ed8" }
@@ -324,53 +300,56 @@ Kirigami.ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.margins: Kirigami.Units.largeSpacing
+                                anchors.margins: 20
+                                spacing: 16
 
                                 ColumnLayout {
-                                    spacing: Kirigami.Units.smallSpacing
+                                    spacing: 8
                                     Label {
-                                        text: i18n("Software para o WalOS")
+                                        text: "Software para o WalOS"
                                         color: "white"
-                                        font.pixelSize: Kirigami.Units.fontMetrics.title.pointSize * 1.6
-                                        font.weight: Font.Bold
+                                        font.pixelSize: 30
+                                        font.bold: true
                                     }
                                     Label {
-                                        text: i18n("Pacotes otimizados dos repositórios Arch e CachyOS" + (window.flatpakOn ? " — e Flatpak, se você quiser." : "."))
+                                        text: "Pacotes otimizados dos repositórios Arch e CachyOS" + (window.flatpakOn ? " — e Flatpak, se você quiser." : ".")
                                         color: "white"
                                         opacity: 0.85
                                         wrapMode: Text.WordWrap
                                         Layout.maximumWidth: 520
                                     }
-                                    PC3.Button {
-                                        text: i18n("Explorar apps")
+                                    Button {
+                                        text: "Explorar apps"
                                         onClicked: stack.currentIndex = 1
                                     }
                                 }
                                 Item { Layout.fillWidth: true }
                                 Image {
                                     source: "file:///usr/share/walos-store/logo-white.png"
-                                    width: 130
-                                    height: 130
+                                    Layout.preferredWidth: 130
+                                    Layout.preferredHeight: 130
                                     fillMode: Image.PreserveAspectFit
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                             }
                         }
 
-                        // Destaques Flatpak
                         ColumnLayout {
                             visible: window.flatpakOn && window.featuredFlat.length > 0
                             Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            spacing: 8
 
-                            Kirigami.Heading {
-                                level: 2
-                                text: i18n("Flatpak em destaque")
+                            Label {
+                                text: "Flatpak em destaque"
+                                font.bold: true
+                                font.pixelSize: 20
                             }
                             GridLayout {
                                 columns: 3
-                                columnSpacing: Kirigami.Units.largeSpacing
-                                rowSpacing: Kirigami.Units.largeSpacing
+                                columnSpacing: 16
+                                rowSpacing: 16
                                 Layout.fillWidth: true
                                 Repeater {
                                     model: window.featuredFlat
@@ -379,22 +358,25 @@ Kirigami.ApplicationWindow {
                             }
                         }
 
-                        // Categorias
                         Repeater {
                             model: window.exploreCats
                             ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
+                                Layout.leftMargin: 16
+                                Layout.rightMargin: 16
+                                Layout.bottomMargin: 4
+                                spacing: 8
 
-                                Kirigami.Heading {
-                                    level: 2
+                                Label {
                                     text: modelData.name
+                                    font.bold: true
+                                    font.pixelSize: 20
                                 }
                                 GridLayout {
                                     columns: 3
-                                    columnSpacing: Kirigami.Units.largeSpacing
-                                    rowSpacing: Kirigami.Units.largeSpacing
+                                    columnSpacing: 16
+                                    rowSpacing: 16
                                     Layout.fillWidth: true
                                     Repeater {
                                         model: modelData.apps
@@ -407,28 +389,49 @@ Kirigami.ApplicationWindow {
                 }
 
                 // ---------- Página Navegar / buscar ----------
-                GridView {
-                    id: browseGrid
-                    clip: true
-                    cellWidth: 348
-                    cellHeight: 132
-                    model: window.browseApps
-                    delegate: appCardDelegate
-                    Kirigami.PlaceholderMessage {
+                Item {
+                    GridView {
+                        id: browseGrid
+                        anchors.fill: parent
+                        clip: true
+                        cellWidth: 348
+                        cellHeight: 132
+                        model: window.browseApps
+                        delegate: appCardDelegate
+                    }
+                    ColumnLayout {
                         anchors.centerIn: parent
                         visible: browseGrid.count === 0 && window.ready
-                        icon.name: "search"
-                        text: i18n("Nenhum aplicativo encontrado")
-                        explanation: i18n("Tente outro termo de busca.")
+                        spacing: 8
+                        Image {
+                            Layout.alignment: Qt.AlignHCenter
+                            source: "file:///usr/share/walos-store/logo.png"
+                            width: 72
+                            height: 72
+                            fillMode: Image.PreserveAspectFit
+                            opacity: 0.5
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Nenhum aplicativo encontrado"
+                            font.bold: true
+                            font.pixelSize: 18
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Tente outro termo de busca."
+                            opacity: 0.7
+                        }
                     }
                 }
 
                 // ---------- Página Categoria ----------
                 ColumnLayout {
                     spacing: 0
-                    Kirigami.Heading {
-                        Layout.margins: Kirigami.Units.largeSpacing
-                        level: 1
+                    Label {
+                        Layout.margins: 16
+                        font.bold: true
+                        font.pixelSize: 26
                         text: window.currentCategory
                     }
                     GridView {
@@ -443,13 +446,19 @@ Kirigami.ApplicationWindow {
                 }
 
                 // ---------- Página Instalados ----------
-                Controls.ScrollView {
+                ScrollView {
                     contentWidth: availableWidth
                     ColumnLayout {
                         width: parent.width
-                        spacing: Kirigami.Units.largeSpacing
+                        spacing: 16
 
-                        Kirigami.Heading { level: 2; text: i18n("Pacotes do sistema") }
+                        Label {
+                            Layout.leftMargin: 16
+                            Layout.topMargin: 16
+                            font.bold: true
+                            font.pixelSize: 20
+                            text: "Pacotes do sistema"
+                        }
                         Repeater {
                             model: window.installedNative
                             delegate: installedDelegate
@@ -457,47 +466,58 @@ Kirigami.ApplicationWindow {
 
                         ColumnLayout {
                             visible: window.flatpakOn
-                            spacing: Kirigami.Units.largeSpacing
-                            Kirigami.Heading { level: 2; text: i18n("Apps Flatpak") }
+                            Layout.fillWidth: true
+                            spacing: 16
+                            Label {
+                                Layout.leftMargin: 16
+                                font.bold: true
+                                font.pixelSize: 20
+                                text: "Apps Flatpak"
+                            }
                             Repeater {
                                 model: window.installedFlat
                                 delegate: installedDelegate
                             }
-                            Kirigami.PlaceholderMessage {
-                                Layout.fillWidth: true
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
                                 visible: window.installedFlat.length === 0
-                                icon.name: "flatpak"
-                                text: i18n("Nenhum app Flatpak instalado")
+                                text: "Nenhum app Flatpak instalado"
+                                opacity: 0.7
                             }
                         }
                     }
                 }
 
                 // ---------- Página Detalhes ----------
-                Controls.ScrollView {
+                ScrollView {
                     contentWidth: availableWidth
                     ColumnLayout {
                         width: parent.width
-                        spacing: Kirigami.Units.largeSpacing
+                        spacing: 20
 
-                        PC3.Button {
-                            icon.name: "go-previous"
-                            text: i18n("Voltar")
+                        Button {
+                            Layout.leftMargin: 16
+                            Layout.topMargin: 16
+                            text: "Voltar"
                             flat: true
                             onClicked: stack.currentIndex = window.lastPage
                         }
 
                         RowLayout {
-                            spacing: Kirigami.Units.largeSpacing
-                            Kirigami.Icon {
-                                source: window.detail.icon || "applications-other"
-                                implicitWidth: Kirigami.Units.iconSizes.enormous
-                                implicitHeight: Kirigami.Units.iconSizes.enormous
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            spacing: 16
+                            Image {
+                                source: window.detail.icon ? ("file://" + window.detail.icon) : ""
+                                Layout.preferredWidth: 96
+                                Layout.preferredHeight: 96
+                                fillMode: Image.PreserveAspectFit
                             }
                             ColumnLayout {
-                                spacing: Kirigami.Units.smallSpacing
-                                Kirigami.Heading {
-                                    level: 1
+                                spacing: 6
+                                Label {
+                                    font.bold: true
+                                    font.pixelSize: 26
                                     text: window.detail.name || ""
                                 }
                                 Label {
@@ -506,46 +526,45 @@ Kirigami.ApplicationWindow {
                                     Layout.maximumWidth: 520
                                 }
                                 RowLayout {
-                                    spacing: Kirigami.Units.smallSpacing
+                                    spacing: 6
                                     Rectangle {
                                         visible: (window.detail.repo || "").length > 0
-                                        implicitWidth: repoBadgeText.implicitWidth + Kirigami.Units.smallSpacing * 2
-                                        implicitHeight: repoBadgeText.implicitHeight + Kirigami.Units.smallSpacing
+                                        implicitWidth: repoBadgeText.implicitWidth + 16
+                                        implicitHeight: repoBadgeText.implicitHeight + 6
                                         radius: height / 2
-                                        color: Kirigami.Theme.alternateBackgroundColor
+                                        color: palette.alternateBase
                                         Label {
                                             id: repoBadgeText
                                             anchors.centerIn: parent
                                             text: window.detail.repo || ""
-                                            font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                                            font.pixelSize: 13
                                         }
                                     }
                                     Rectangle {
                                         visible: window.detail.installed
-                                        implicitWidth: instBadgeText.implicitWidth + Kirigami.Units.smallSpacing * 2
-                                        implicitHeight: instBadgeText.implicitHeight + Kirigami.Units.smallSpacing
+                                        implicitWidth: instBadgeText.implicitWidth + 16
+                                        implicitHeight: instBadgeText.implicitHeight + 6
                                         radius: height / 2
                                         color: "#2e7d32"
                                         Label {
                                             id: instBadgeText
                                             anchors.centerIn: parent
-                                            text: i18n("Instalado")
+                                            text: "Instalado"
                                             color: "white"
-                                            font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                                            font.pixelSize: 13
                                         }
                                     }
                                 }
                             }
                             Item { Layout.fillWidth: true }
-                            PC3.Button {
-                                text: window.detail.installed ? i18n("Remover") : i18n("Instalar")
-                                icon.name: window.detail.installed ? "list-remove" : "list-add"
+                            Button {
+                                text: window.detail.installed ? "Remover" : "Instalar"
                                 highlighted: !window.detail.installed
                                 onClicked: {
-                                    opTitle = text + " " + window.detail.name;
-                                    opLog = "";
-                                    opResultText = "";
-                                    opRunning = true;
+                                    window.opTitle = text + " " + window.detail.name;
+                                    window.opLog = "";
+                                    window.opResultText = "";
+                                    window.opRunning = true;
                                     if (window.detail.installed) {
                                         backend.removeApp(window.detail.source, window.detail.id);
                                     } else {
@@ -556,25 +575,28 @@ Kirigami.ApplicationWindow {
                         }
 
                         Label {
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            Layout.fillWidth: true
                             text: window.detail.description || ""
                             wrapMode: Text.Wrap
-                            Layout.fillWidth: true
                             visible: text.length > 0
                         }
 
                         RowLayout {
+                            Layout.leftMargin: 16
                             visible: (window.detail.screenshots || []).length > 0
-                            spacing: Kirigami.Units.largeSpacing
+                            spacing: 16
                             Repeater {
                                 model: window.detail.screenshots || []
                                 Rectangle {
                                     id: shotRect
                                     required property var modelData
-                                    width: 320
-                                    height: 180
-                                    radius: Kirigami.Units.smallSpacing
+                                    Layout.preferredWidth: 320
+                                    Layout.preferredHeight: 180
+                                    radius: 8
                                     clip: true
-                                    color: Kirigami.Theme.alternateBackgroundColor
+                                    color: palette.alternateBase
                                     Image {
                                         anchors.fill: parent
                                         source: shotRect.modelData
@@ -586,43 +608,54 @@ Kirigami.ApplicationWindow {
                         }
 
                         GridLayout {
+                            Layout.leftMargin: 16
                             columns: 2
-                            columnSpacing: Kirigami.Units.largeSpacing
-                            rowSpacing: Kirigami.Units.smallSpacing
-                            Label { text: i18n("Versão:"); font.bold: true }
+                            columnSpacing: 16
+                            rowSpacing: 6
+                            Label { text: "Versão:"; font.bold: true }
                             Label { text: window.detail.version || "-" }
-                            Label { text: i18n("Instalada:"); font.bold: true; visible: window.detail.installed }
+                            Label { text: "Instalada:"; font.bold: true; visible: window.detail.installed }
                             Label { text: window.detail.installedVersion || "-"; visible: window.detail.installed }
-                            Label { text: i18n("Origem:"); font.bold: true }
+                            Label { text: "Origem:"; font.bold: true }
                             Label { text: window.detail.repo || "-" }
-                            Label { text: i18n("Download:"); font.bold: true; visible: window.detail.downloadSize !== "" }
+                            Label { text: "Download:"; font.bold: true; visible: window.detail.downloadSize !== "" }
                             Label { text: window.detail.downloadSize || "-"; visible: window.detail.downloadSize !== "" }
-                            Label { text: i18n("Tamanho:"); font.bold: true }
+                            Label { text: "Tamanho:"; font.bold: true }
                             Label { text: window.detail.installedSize || "-" }
-                            Label { text: i18n("Desenvolvedor:"); font.bold: true; visible: window.detail.developer !== "" }
+                            Label { text: "Desenvolvedor:"; font.bold: true; visible: window.detail.developer !== "" }
                             Label { text: window.detail.developer || "-"; visible: window.detail.developer !== "" }
                         }
 
-                        Item { Layout.preferredHeight: Kirigami.Units.gridUnit }
+                        Item { Layout.preferredHeight: 18 }
                     }
                 }
             }
         }
     }
 
-    // Placeholder enquanto o backend carrega
-    Kirigami.PlaceholderMessage {
+    // Carregando (backend ainda lendo os catálogos)
+    ColumnLayout {
         anchors.centerIn: parent
         visible: !window.ready
-        icon.name: "walos-logo"
-        text: i18n("Carregando aplicativos...")
-    }
-    PC3.BusyIndicator {
-        anchors.centerIn: parent
-        running: !window.ready
-        visible: !window.ready
-        width: Kirigami.Units.gridUnit * 3
-        height: Kirigami.Units.gridUnit * 3
+        spacing: 12
+        Image {
+            Layout.alignment: Qt.AlignHCenter
+            source: "file:///usr/share/walos-store/logo.png"
+            Layout.preferredWidth: 96
+            Layout.preferredHeight: 96
+            fillMode: Image.PreserveAspectFit
+        }
+        BusyIndicator {
+            Layout.alignment: Qt.AlignHCenter
+            running: !window.ready
+            Layout.preferredWidth: 48
+            Layout.preferredHeight: 48
+        }
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: "Carregando aplicativos..."
+            font.pixelSize: 16
+        }
     }
 
     // Diálogo de progresso das operações (instalação/remoção)
@@ -638,28 +671,29 @@ Kirigami.ApplicationWindow {
             anchors.centerIn: parent
             width: Math.min(parent.width * 0.75, 680)
             height: Math.min(parent.height * 0.7, 440)
-            radius: Kirigami.Units.largeSpacing
-            color: Kirigami.Theme.backgroundColor
+            radius: 12
+            color: palette.window
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.largeSpacing
+                anchors.margins: 16
+                spacing: 12
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Kirigami.Heading {
-                        level: 2
+                    Label {
                         text: window.opTitle
+                        font.bold: true
+                        font.pixelSize: 20
                         Layout.fillWidth: true
                     }
-                    PC3.BusyIndicator {
+                    BusyIndicator {
                         running: window.opRunning
                         visible: window.opRunning
                     }
                 }
 
-                Controls.TextArea {
+                TextArea {
                     id: opLogArea
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -668,7 +702,7 @@ Kirigami.ApplicationWindow {
                     text: window.opLog
                     onTextChanged: cursorPosition = text.length
                     font.family: "monospace"
-                    font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                    font.pixelSize: 13
                 }
 
                 RowLayout {
@@ -677,8 +711,8 @@ Kirigami.ApplicationWindow {
                         text: window.opResultText
                         Layout.fillWidth: true
                     }
-                    PC3.Button {
-                        text: i18n("Fechar")
+                    Button {
+                        text: "Fechar"
                         enabled: !window.opRunning
                         onClicked: window.opResultText = ""
                     }
@@ -692,29 +726,29 @@ Kirigami.ApplicationWindow {
         id: appCardDelegate
         Rectangle {
             required property var modelData
-            Layout.fillWidth: true
             implicitWidth: 328
             implicitHeight: 118
-            radius: Kirigami.Units.smallSpacing
-            color: Kirigami.Theme.viewBackgroundColor
-            border.color: Kirigami.Theme.highlightColor
+            radius: 8
+            color: palette.base
+            border.color: palette.highlight
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.largeSpacing
+                anchors.margins: 12
+                spacing: 12
 
-                Kirigami.Icon {
-                    source: modelData.icon
-                    implicitWidth: Kirigami.Units.iconSizes.huge
-                    implicitHeight: Kirigami.Units.iconSizes.huge
+                Image {
+                    source: modelData.icon ? ("file://" + modelData.icon) : ""
+                    Layout.preferredWidth: 56
+                    Layout.preferredHeight: 56
+                    fillMode: Image.PreserveAspectFit
                     Layout.alignment: Qt.AlignTop
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: 4
 
                     Label {
                         text: modelData.name
@@ -729,35 +763,35 @@ Kirigami.ApplicationWindow {
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         opacity: 0.8
-                        font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                        font.pixelSize: 13
                     }
                     RowLayout {
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: 6
                         Rectangle {
                             visible: (modelData.repo || "").length > 0
-                            implicitWidth: cardRepoText.implicitWidth + Kirigami.Units.smallSpacing * 2
-                            implicitHeight: cardRepoText.implicitHeight + Kirigami.Units.smallSpacing
+                            implicitWidth: cardRepoText.implicitWidth + 16
+                            implicitHeight: cardRepoText.implicitHeight + 6
                             radius: height / 2
-                            color: Kirigami.Theme.alternateBackgroundColor
+                            color: palette.alternateBase
                             Label {
                                 id: cardRepoText
                                 anchors.centerIn: parent
                                 text: modelData.repo || ""
-                                font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                                font.pixelSize: 13
                             }
                         }
                         Rectangle {
                             visible: modelData.installed
-                            implicitWidth: cardInstText.implicitWidth + Kirigami.Units.smallSpacing * 2
-                            implicitHeight: cardInstText.implicitHeight + Kirigami.Units.smallSpacing
+                            implicitWidth: cardInstText.implicitWidth + 16
+                            implicitHeight: cardInstText.implicitHeight + 6
                             radius: height / 2
                             color: "#2e7d32"
                             Label {
                                 id: cardInstText
                                 anchors.centerIn: parent
-                                text: i18n("Instalado")
+                                text: "Instalado"
                                 color: "white"
-                                font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                                font.pixelSize: 13
                             }
                         }
                     }
@@ -778,19 +812,22 @@ Kirigami.ApplicationWindow {
         Rectangle {
             required property var modelData
             Layout.fillWidth: true
-            implicitHeight: Kirigami.Units.gridUnit * 2.6
-            radius: Kirigami.Units.smallSpacing
-            color: Kirigami.Theme.viewBackgroundColor
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            implicitHeight: 52
+            radius: 8
+            color: palette.base
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.smallSpacing
-                spacing: Kirigami.Units.largeSpacing
+                anchors.margins: 8
+                spacing: 12
 
-                Kirigami.Icon {
-                    source: modelData.icon
-                    implicitWidth: Kirigami.Units.iconSizes.medium
-                    implicitHeight: Kirigami.Units.iconSizes.medium
+                Image {
+                    source: modelData.icon ? ("file://" + modelData.icon) : ""
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    fillMode: Image.PreserveAspectFit
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -804,14 +841,13 @@ Kirigami.ApplicationWindow {
                     Label {
                         text: modelData.version + "  •  " + modelData.repo
                         opacity: 0.75
-                        font.pixelSize: Kirigami.Units.fontMetrics.small.pointSize
+                        font.pixelSize: 13
                     }
                 }
-                PC3.Button {
-                    icon.name: "list-remove"
-                    text: i18n("Remover")
+                Button {
+                    text: "Remover"
                     onClicked: {
-                        window.opTitle = i18n("Remover ") + modelData.name;
+                        window.opTitle = "Remover " + modelData.name;
                         window.opLog = "";
                         window.opResultText = "";
                         window.opRunning = true;
@@ -821,5 +857,4 @@ Kirigami.ApplicationWindow {
             }
         }
     }
-
 }

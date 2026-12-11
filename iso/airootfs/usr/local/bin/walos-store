@@ -24,7 +24,6 @@ import threading
 import xml.etree.ElementTree as ET
 
 from PyQt6.QtCore import QObject, QMetaObject, Qt, QProcess, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
@@ -56,7 +55,7 @@ FLATPAK_FEATURED = [
     "org.telegram.desktop",
     "com.discordapp.Discord",
     "org.videolan.VLC",
-    "com.obsidian.Obsidian",
+    "md.obsidian.Obsidian",
 ]
 
 CATEGORY_ICON_FALLBACK = "applications-other"
@@ -69,11 +68,86 @@ def _run(cmd, timeout=120):
         return ""
 
 
+_ICON_CACHE = {}
+
+
+def _icon_theme_chain():
+    """Tema de ícones atual + heranças (via index.theme), sem usar o
+    motor de ícones do Qt (image://icon trava neste contexto PyQt)."""
+    chain = []
+    seen = set()
+
+    def add(theme):
+        if not theme or theme in seen:
+            return
+        seen.add(theme)
+        chain.append(theme)
+        index = f"/usr/share/icons/{theme}/index.theme"
+        try:
+            for line in open(index, encoding="utf-8", errors="ignore"):
+                if line.startswith("Inherits="):
+                    for parent in line.strip()[len("Inherits="):].split(","):
+                        add(parent.strip())
+        except OSError:
+            pass
+
+    current = "breeze"
+    for cfg_path in (os.path.expanduser("~/.config/kdeglobals"), "/etc/xdg/kdeglobals"):
+        try:
+            in_icons = False
+            for line in open(cfg_path, encoding="utf-8", errors="ignore"):
+                line = line.strip()
+                if line.startswith("["):
+                    in_icons = line == "[Icons]"
+                elif in_icons and line.startswith("Theme="):
+                    current = line[len("Theme="):].strip()
+        except OSError:
+            continue
+    add(current)
+    add("Crystalline")
+    add("WalOS-Breeze")
+    add("breeze")
+    add("hicolor")
+    return chain
+
+
+def _resolve_icon(name):
+    if not name:
+        return ""
+    if name in _ICON_CACHE:
+        return _ICON_CACHE[name]
+    result = ""
+    contexts = ["scalable/apps", "scalable/places", "scalable/actions",
+                "scalable/devices", "scalable/mimetypes", "scalable/status",
+                "scalable/emblems", "scalable/categories"]
+    sizes = ["256x256", "128x128", "64x64", "48x48", "32x32", "22x22", "16x16"]
+    for theme in _icon_theme_chain():
+        base = f"/usr/share/icons/{theme}"
+        dirs = [f"{base}/{c}" for c in contexts]
+        for s in sizes:
+            for c in ("apps", "places", "actions", "status", "devices", "mimetypes", "emblems"):
+                dirs.append(f"{base}/{s}/{c}")
+        for d in dirs:
+            for ext in ("svg", "svgz", "png", "jpg", "xpm"):
+                path = f"{d}/{name}.{ext}"
+                if os.path.isfile(path):
+                    result = path
+                    break
+            if result:
+                break
+        if result:
+            break
+    _ICON_CACHE[name] = result
+    return result
+
+
 def _icon_for(candidates):
+    """Retorna o CAMINHO do arquivo de ícone (o QML nunca usa image://icon)."""
     for name in candidates:
-        if name and not QIcon.fromTheme(name).isNull():
-            return name
-    return CATEGORY_ICON_FALLBACK
+        path = _resolve_icon(name)
+        if path:
+            return path
+    return _resolve_icon(CATEGORY_ICON_FALLBACK) or _resolve_icon("application-x-executable")
 
 
 def _clean_desc(elem):
@@ -82,6 +156,19 @@ def _clean_desc(elem):
     parts = [" ".join(p.itertext()).strip() for p in elem.iter("p")]
     text = "\n\n".join(p for p in parts if p)
     return text or " ".join(elem.itertext()).strip()
+
+
+def _loc_text(comp, tag):
+    """Texto localizado do AppStream: prefere pt_BR, depois en/sem idioma."""
+    cands = comp.findall(tag)
+    if not cands:
+        return ""
+    lang_key = "{http://www.w3.org/XML/1998/namespace}lang"
+    for wanted in ("pt_BR", "pt", "en_US", "en", None):
+        for c in cands:
+            if c.get(lang_key) == wanted:
+                return (c.text or "").strip()
+    return (cands[0].text or "").strip()
 
 
 class Backend(QObject):
@@ -135,50 +222,57 @@ class Backend(QObject):
 
     def _parse_catalog(self, path, into_pkg=None, into_flat=None):
         try:
-            fh = gzip.open(path, "rb")
+            fh = gzip.open(path, "rb") if path.endswith(".gz") else open(path, "rb")
         except Exception:
             return
         try:
-            tree = ET.parse(fh)
+            comps = (elem for _ev, elem in ET.iterparse(fh, events=("end",)) if elem.tag == "component")
+            for comp in comps:
+                cid = comp.findtext("id") or ""
+                name = _loc_text(comp, "name")
+                summary = _loc_text(comp, "summary")
+                icon_el = comp.find("icon")
+                icon = ""
+                if icon_el is not None and icon_el.get("type") in (None, "stock"):
+                    icon = (icon_el.text or "").strip()
+                dev_el = comp.find("developer/name")
+                developer = (dev_el.text or "").strip() if dev_el is not None else ""
+                cats = [c.text for c in comp.findall("categories/category") if c.text]
+                shots = []
+                for img in comp.findall("screenshots/screenshot/image"):
+                    if img.text and img.text.startswith("http"):
+                        shots.append(img.text.strip())
+                    if len(shots) >= 4:
+                        break
+                rel = comp.find("releases/release")
+                rel_ver = rel.get("version", "") if rel is not None else ""
+                data = {
+                    "name": name, "summary": summary, "icon": icon, "version": rel_ver,
+                    "developer": developer, "categories": cats,
+                    "description": _clean_desc(comp.find("description")),
+                    "screenshots": shots,
+                }
+                if into_pkg is not None:
+                    for pk in comp.findall("pkgname"):
+                        if pk.text:
+                            into_pkg[pk.text.strip()] = data
+                if into_flat is not None and cid and comp.get("type") in (None, "desktop", "desktop-application") and "." in cid:
+                    data["id"] = cid
+                    into_flat[cid] = data
+                comp.clear()
         except Exception:
             return
-        for comp in tree.getroot().iter("component"):
-            cid = comp.findtext("id") or ""
-            name = comp.findtext("name") or ""
-            summary = comp.findtext("summary") or ""
-            icon_el = comp.find("icon")
-            icon = ""
-            if icon_el is not None and icon_el.get("type") in (None, "stock"):
-                icon = (icon_el.text or "").strip()
-            dev_el = comp.find("developer/name")
-            developer = (dev_el.text or "").strip() if dev_el is not None else ""
-            cats = [c.text for c in comp.findall("categories/category") if c.text]
-            shots = []
-            for img in comp.findall("screenshots/screenshot/image"):
-                if img.text and img.text.startswith("http"):
-                    shots.append(img.text.strip())
-                if len(shots) >= 4:
-                    break
-            data = {
-                "name": name, "summary": summary, "icon": icon,
-                "developer": developer, "categories": cats,
-                "description": _clean_desc(comp.find("description")),
-                "screenshots": shots,
-            }
-            if into_pkg is not None:
-                for pk in comp.findall("pkgname"):
-                    if pk.text:
-                        into_pkg[pk.text.strip()] = data
-            if into_flat is not None and cid and comp.get("type") == "desktop":
-                data["id"] = cid
-                into_flat[cid] = data
+        finally:
+            fh.close()
 
     def _load_appstream(self):
-        for path in sorted(glob.glob("/usr/share/swcatalog/*.xml.gz")):
+        for path in sorted(glob.glob("/usr/share/swcatalog/**/*.xml.gz", recursive=True) +
+                           glob.glob("/usr/share/swcatalog/*.xml")):
             self._parse_catalog(path, into_pkg=self._as_by_pkg)
         home = os.path.expanduser("~")
-        for path in sorted(glob.glob("/var/lib/flatpak/appstream/*.xml.gz") +
-                           glob.glob(os.path.join(home, ".local/share/flatpak/appstream/*.xml.gz"))):
+        for path in sorted(glob.glob("/var/lib/flatpak/appstream/**/*.xml.gz", recursive=True) +
+                           glob.glob(os.path.join(home, ".local/share/flatpak/appstream/**/*.xml.gz"),
+                                     recursive=True)):
             self._parse_catalog(path, into_flat=self._as_flat)
 
     def _load_flatpak_installed(self):
@@ -190,16 +284,21 @@ class Backend(QObject):
                     "name": parts[1], "version": parts[2], "size": parts[3]}
 
     # ------------------------------------------------------------------
+    def _all_native_ids(self):
+        return set(self._native) | set(self._as_by_pkg)
+
     def _native_app(self, pkgname):
-        info = self._native[pkgname]
+        info = self._native.get(pkgname, {})
         meta = self._as_by_pkg.get(pkgname, {})
         name = meta.get("name") or pkgname
-        summary = meta.get("summary") or info["desc"]
+        summary = meta.get("summary") or info.get("desc", "")
         icon = _icon_for([meta.get("icon"), pkgname, "applications-other"])
-        repo_label = "CachyOS" if "cachyos" in info["repo"] else info["repo"].capitalize()
+        repo_raw = info.get("repo", "")
+        repo_label = "CachyOS" if "cachyos" in repo_raw else (repo_raw.capitalize() or "Arch")
+        version = info.get("version") or meta.get("version", "") or self._installed.get(pkgname, "")
         return {
             "source": "arch", "id": pkgname, "name": name, "summary": summary,
-            "icon": icon, "repo": repo_label, "version": info["version"],
+            "icon": icon, "repo": repo_label, "version": version,
             "installed": pkgname in self._installed,
         }
 
@@ -208,7 +307,9 @@ class Backend(QObject):
         inst = self._flat_installed.get(appid)
         name = (inst or {}).get("name") or meta.get("name") or appid
         summary = meta.get("summary") or ""
-        icon = _icon_for([meta.get("icon"), appid, "applications-other"])
+        short = appid.split(".")[-1].lower() if "." in appid else appid.lower()
+        cands = [meta.get("icon"), appid] + ([] if short in ("desktop", "application") else [short]) + ["applications-other"]
+        icon = _icon_for(cands)
         return {
             "source": "flatpak", "id": appid, "name": name, "summary": summary,
             "icon": icon, "repo": "Flatpak", "version": (inst or {}).get("version", ""),
@@ -220,7 +321,7 @@ class Backend(QObject):
     def exploreData(self, flatpak_on):
         cats = []
         for cat_name, _icon, pkgs in CATEGORIES:
-            apps = [self._native_app(p) for p in pkgs if p in self._native]
+            apps = [self._native_app(p) for p in pkgs if p in self._all_native_ids()]
             if apps:
                 cats.append({"name": cat_name, "apps": apps})
         featured = []
@@ -237,7 +338,7 @@ class Backend(QObject):
     def categoryApps(self, category, flatpak_on):
         for cat_name, _icon, pkgs in CATEGORIES:
             if cat_name == category:
-                return json.dumps([self._native_app(p) for p in pkgs if p in self._native],
+                return json.dumps([self._native_app(p) for p in pkgs if p in self._all_native_ids()],
                                   ensure_ascii=False)
         return "[]"
 
@@ -248,9 +349,10 @@ class Backend(QObject):
         if not q:
             return "[]"
         hits = []
-        for pkgname, info in self._native.items():
+        for pkgname in self._all_native_ids():
+            info = self._native.get(pkgname, {})
             meta = self._as_by_pkg.get(pkgname, {})
-            hay = f"{pkgname} {info['desc']} {meta.get('name','')} {meta.get('summary','')}".lower()
+            hay = f"{pkgname} {info.get('desc','')} {meta.get('name','')} {meta.get('summary','')}".lower()
             if q in hay:
                 score = 0 if pkgname.startswith(q) else 1
                 hits.append((score, pkgname))
@@ -319,7 +421,7 @@ class Backend(QObject):
             "summary": meta.get("summary", ""),
             "description": meta.get("description", ""),
             "developer": meta.get("developer", ""),
-            "icon": _icon_for([meta.get("icon"), app_id, "applications-other"]),
+            "icon": _icon_for([meta.get("icon"), app_id] + ([] if app_id.split(".")[-1].lower() in ("desktop", "application") else [app_id.split(".")[-1].lower()]) + ["applications-other"]),
             "repo": "Flatpak (Flathub)",
             "version": (inst or {}).get("version", ""),
             "installedVersion": (inst or {}).get("version", ""),
