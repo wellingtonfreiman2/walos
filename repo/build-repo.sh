@@ -23,7 +23,7 @@ command -v "$DOCKER" >/dev/null 2>&1 || {
     -v "$PROJECT_DIR:/walos" -w /walos/repo \
     archlinux:latest bash -lc '
         set -euo pipefail
-        pacman -Sy --noconfirm sudo base-devel pacman-contrib >/dev/null
+        pacman -Sy --noconfirm sudo base-devel pacman-contrib hicolor-icon-theme >/dev/null
         id builder >/dev/null 2>&1 || useradd -m -u 1000 builder
         echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
         su builder -c "cd /walos/repo && makepkg --noconfirm --clean"
