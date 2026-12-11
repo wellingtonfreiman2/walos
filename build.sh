@@ -99,6 +99,10 @@ if [ -f "$PROJECT_DIR/repo/walos.db.tar.gz" ]; then
           "$PROJECT_DIR"/repo/walos.files.tar.gz \
           "$PROJECT_DIR"/repo/walos-icons-*.pkg.tar.zst \
           "$PROJECT_DIR/iso/airootfs/usr/share/walos/repo/" 2>/dev/null || true
+    # Assinaturas (necessárias para o SigLevel=Required do [walos],
+    # inclusive na cópia local file:// embutida)
+    cp -a "$PROJECT_DIR"/repo/*.sig \
+          "$PROJECT_DIR/iso/airootfs/usr/share/walos/repo/" 2>/dev/null || true
 fi
 
 # --------------------------------------------------------------------------

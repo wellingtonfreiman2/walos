@@ -299,6 +299,10 @@ grep -q 'wellingtonfreiman2.github.io/walos' iso/airootfs/root/customize_airootf
     && pass "chave publica do repo [walos] no ISO" \
     || fail "chave publica do repo [walos] ausente"
 
+grep -q 'repo/\*\.sig' build.sh \
+    && pass "build copia as assinaturas do repo para o ISO" \
+    || fail "build.sh nao copia os .sig do repo (fallback offline quebraria)"
+
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
     && pass "painel opaco e nao flutuante" \
     || fail "painel opaco/nao flutuante ausente no layout"
