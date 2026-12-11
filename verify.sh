@@ -209,6 +209,10 @@ grep -q 'Bem-Vindo' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.deskto
     && pass "Splash.qml com texto Bem-Vindo" \
     || fail "texto Bem-Vindo ausente do Splash.qml"
 
+grep -q 'abm' iso/airootfs/usr/local/bin/walos-enable-cachy-repos \
+    && pass "deteccao v3 aceita flag abm (AMD)" \
+    || fail "deteccao v3 nao aceita abm (AMD ficaria sem v3)"
+
 # --------------------------------------------------------------------------
 section "shellcheck"
 # --------------------------------------------------------------------------
