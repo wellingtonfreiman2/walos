@@ -104,7 +104,7 @@ def _icon_theme_chain():
         except OSError:
             continue
     add(current)
-    add("Crystalline")
+    add("Plasma6-Blue")
     add("WalOS-Breeze")
     add("breeze")
     add("hicolor")

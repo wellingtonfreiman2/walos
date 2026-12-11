@@ -47,7 +47,9 @@ REQUIRED=(
     iso/grub/themes/walos/background.png
     iso/grub/themes/walos/logo.png
     iso/airootfs/usr/share/grub/themes/walos/theme.txt
-    iso/airootfs/root/icon-themes/Crystalline-20261026.tar.gz
+    iso/airootfs/usr/share/icons/Plasma6-Blue/index.theme
+    iso/airootfs/usr/share/icons/Plasma6-Blue/scalable/places/folder-home.svg
+    iso/airootfs/usr/share/icons/Plasma6-Blue/scalable/apps/org.kde.discover.svg
     iso/airootfs/etc/os-release
     iso/airootfs/etc/pacman.conf
     iso/airootfs/etc/sddm.conf.d/10-walos.conf
@@ -239,12 +241,12 @@ grep -q 'MENU BACKGROUND splash.png' iso/syslinux/archiso_head.cfg \
     && pass "menu BIOS (syslinux) com fundo" \
     || fail "MENU BACKGROUND ausente no syslinux"
 
-grep -q '^Theme=Crystalline$' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
-    && pass "tema de icones Crystalline padrao" \
-    || fail "tema de icones padrao nao e Crystalline"
+grep -q '^Theme=Plasma6-Blue$' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
+    && pass "tema de icones Plasma6-Blue padrao" \
+    || fail "tema de icones padrao nao e Plasma6-Blue"
 
-grep -q 'Inherits=WalOS-Breeze' iso/airootfs/root/customize_airootfs.sh \
-    && pass "Crystalline herda WalOS-Breeze (logo do menu)" \
+grep -q '^Inherits=WalOS-Breeze' iso/airootfs/usr/share/icons/Plasma6-Blue/index.theme \
+    && pass "Plasma6-Blue herda WalOS-Breeze (logo do menu)" \
     || fail "heranca da logo do menu ausente no customize"
 
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \

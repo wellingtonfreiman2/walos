@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>user-desktop</title><defs>
+<linearGradient id="tile1" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#5EA8FF"/><stop offset=".45" stop-color="#2B7FFF"/><stop offset="1" stop-color="#0B5ED7"/>
+</linearGradient>
+<linearGradient id="front1" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#3E8BFF"/><stop offset="1" stop-color="#166FE5"/>
+</linearGradient>
+<clipPath id="tileclip1"><rect x="28" y="28" width="200" height="200" rx="46"/></clipPath>
+<clipPath id="frontclip1"><rect x="30" y="86" width="196" height="140" rx="20"/></clipPath>
+</defs><rect x="30" y="36" width="200" height="200" rx="46" fill="#0A3D91" opacity=".22"/>
+<rect x="28" y="28" width="200" height="200" rx="46" fill="url(#tile1)"/>
+<g clip-path="url(#tileclip1)"><ellipse cx="128" cy="26" rx="140" ry="86" fill="#FFFFFF" opacity=".20"/></g>
+<rect x="56" y="72" width="144" height="102" rx="10" fill="#FFFFFF"/><rect x="68" y="84" width="120" height="78" rx="5" fill="#2F7FFF"/><polygon points="112,174 144,174 156,196 100,196" fill="#FFFFFF"/></svg>

@@ -1,0 +1,65 @@
+[Icon Theme]
+Name=Plasma6-Blue
+Name[pt_BR]=Plasma 6 Azul
+Comment=Ícones azuis arredondados no estilo do Plasma 6 (pasta-assinatura com engrenagem e K)
+Comment[pt_BR]=Ícones azuis arredondados no estilo do Plasma 6 (pasta-assinatura com engrenagem e K)
+Comment[en]=Rounded blue icons in the Plasma 6 style (signature folder with gear and K emblem)
+Inherits=WalOS-Breeze,breeze,hicolor
+Example=folder
+Directories=scalable/places,scalable/apps,scalable/categories,scalable/devices,scalable/mimetypes,scalable/actions,scalable/status,scalable/emblems
+
+[scalable/places]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Places
+
+[scalable/apps]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Apps
+
+[scalable/categories]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Categories
+
+[scalable/devices]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Devices
+
+[scalable/mimetypes]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Mimetypes
+
+[scalable/actions]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Actions
+
+[scalable/status]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Status
+
+[scalable/emblems]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=256
+Context=Emblems

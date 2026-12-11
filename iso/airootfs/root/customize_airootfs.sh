@@ -88,17 +88,23 @@ fi
 install -d -m 755 /etc/modprobe.d
 
 # --------------------------------------------------------------------------
-# 7. Tema de icones Crystalline (padrao; logo do menu preservada via heranca)
+# 7. Tema de icones Plasma6-Blue (padrao; logo do menu preservada via heranca)
+#    O tema ja vem no airootfs (usr/share/icons/Plasma6-Blue, gerado por
+#    tools/build-plasma6-blue-icons.py); aqui so garantimos a heranca.
 # --------------------------------------------------------------------------
-log "Instalando tema de icones Crystalline..."
-if [ -f /root/icon-themes/Crystalline-20261026.tar.gz ]; then
-    install -d -m 755 /usr/share/icons
-    tar -xzf /root/icon-themes/Crystalline-20261026.tar.gz -C /usr/share/icons
+log "Ajustando tema de icones Plasma6-Blue..."
+if [ -f /usr/share/icons/Plasma6-Blue/index.theme ]; then
     # Herda do WalOS-Breeze para o botao do menu continuar com a logo WalOS
-    sed -i 's/^Inherits=.*/Inherits=WalOS-Breeze,breeze,hicolor/' /usr/share/icons/Crystalline/index.theme
-    rm -f /usr/share/icons/Crystalline/check-app-icons.sh
-    rm -rf /root/icon-themes
+    sed -i 's/^Inherits=.*/Inherits=WalOS-Breeze,breeze,hicolor/' /usr/share/icons/Plasma6-Blue/index.theme
+    # Sem start-here proprio: a logo vem do WalOS-Breeze herdado
+    rm -f /usr/share/icons/Plasma6-Blue/scalable/places/start-here.svg \
+          /usr/share/icons/Plasma6-Blue/scalable/apps/start-here.svg \
+          /usr/share/icons/Plasma6-Blue/scalable/places/start-here-kickoff.svg
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/Plasma6-Blue >/dev/null 2>&1 || true
+    fi
 fi
+rm -rf /root/icon-themes
 
 # --------------------------------------------------------------------------
 # 8. Flatpak (loja de apps): remoto Flathub do sistema + catalogo AppStream

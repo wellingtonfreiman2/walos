@@ -33,7 +33,7 @@ WalOS, suporte a **Secure Boot com senha MOK pedida durante a instalação** e u
   - senha MOK pedida durante a instalação;
   - hook do pacman reassina kernel/GRUB após atualizações.
 - **Tela de boot (Plymouth)** com o papel de parede WalOS em tela cheia e barra de progresso (com diálogo de senha para discos LUKS), **menus de boot com logo e fundo** (Syslinux na BIOS e GRUB na UEFI, mesmo tema no GRUB do sistema instalado) e **splash “Bem-Vindo”** ao logar, com logo do sistema e barra de progresso até a sessão abrir.
-- **Ícones Crystalline** como tema de ícones padrão, herdando do `WalOS-Breeze` para o botão do menu continuar com a logo do WalOS; painel inferior **não flutuante e opaco**.
+- **Ícones Plasma6-Blue** como tema de ícones padrão (pasta azul arredondada com símbolo próprio por categoria — casinha no Home, seta nos Downloads, folha nos Documentos etc. — e loja `org.kde.discover` incluída), herdando do `WalOS-Breeze` para o botão do menu continuar com a logo do WalOS; painel inferior **não flutuante e opaco**.
 - **Central de Jogos** (`walos-gaming-setup`): Steam, Lutris, GameMode,
   MangoHud, Goverlay, Wine CachyOS, Vulkan, gamescope, Heroic, Faugus,
   ProtonUp-Qt, `scx-scheds`, ananicy, zram e monitoramento.
@@ -103,6 +103,7 @@ walos/
             ├── local/share/walos/
             ├── share/plasma/look-and-feel/org.walos.desktop/
             ├── share/wallpapers/WalOS/
+            ├── share/icons/Plasma6-Blue/   (padrão; tools/build-plasma6-blue-icons.py)
             ├── share/icons/WalOS-Breeze/
             └── share/sddm/themes/walos/
 ```
@@ -275,6 +276,10 @@ O script regenera:
 - SDDM: `iso/airootfs/usr/share/sddm/themes/walos/`.
 - Kernel e parâmetros: `iso/profiledef.sh` e
   `iso/airootfs/usr/local/share/walos/files/mkinitcpio.conf`.
+- Tema de ícones Plasma6-Blue: edite `tools/build-plasma6-blue-icons.py` e rode
+  `python3 tools/build-plasma6-blue-icons.py` (regenera
+  `iso/airootfs/usr/share/icons/Plasma6-Blue/`; sem `start-here` próprio, a
+  logo do menu vem do `WalOS-Breeze` herdado).
 
 ---
 

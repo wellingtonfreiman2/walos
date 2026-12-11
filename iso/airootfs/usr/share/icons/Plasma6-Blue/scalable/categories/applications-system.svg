@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>applications-system</title><defs>
+<linearGradient id="tile3" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#5EA8FF"/><stop offset=".45" stop-color="#2B7FFF"/><stop offset="1" stop-color="#0B5ED7"/>
+</linearGradient>
+<linearGradient id="front3" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#3E8BFF"/><stop offset="1" stop-color="#166FE5"/>
+</linearGradient>
+<clipPath id="tileclip3"><rect x="28" y="28" width="200" height="200" rx="46"/></clipPath>
+<clipPath id="frontclip3"><rect x="30" y="86" width="196" height="140" rx="20"/></clipPath>
+</defs><rect x="30" y="36" width="200" height="200" rx="46" fill="#0A3D91" opacity=".22"/>
+<rect x="28" y="28" width="200" height="200" rx="46" fill="url(#tile3)"/>
+<g clip-path="url(#tileclip3)"><ellipse cx="128" cy="26" rx="140" ry="86" fill="#FFFFFF" opacity=".20"/></g>
+<polygon points="128.0,56.0 142.0,57.4 147.9,80.0 156.9,84.8 178.9,77.1 187.9,88.0 176.0,108.1 179.0,117.9 200.0,128.0 198.6,142.0 176.0,147.9 171.2,156.9 178.9,178.9 168.0,187.9 147.9,176.0 138.1,179.0 128.0,200.0 114.0,198.6 108.1,176.0 99.1,171.2 77.1,178.9 68.1,168.0 80.0,147.9 77.0,138.1 56.0,128.0 57.4,114.0 80.0,108.1 84.8,99.1 77.1,77.1 88.0,68.1 108.1,80.0 117.9,77.0" fill="#FFFFFF"/><circle cx="128" cy="128" r="23.4" fill="#2F7FFF"/></svg>

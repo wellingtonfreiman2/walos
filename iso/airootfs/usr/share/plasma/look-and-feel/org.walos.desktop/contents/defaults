@@ -8,7 +8,7 @@ ColorScheme=BreezeLight
 Name=BreezeLight
 
 [kdeglobals][Icons]
-Theme=Crystalline
+Theme=Plasma6-Blue
 
 [plasmarc][Theme]
 name=default

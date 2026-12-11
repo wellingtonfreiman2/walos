@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>input-keyboard</title><defs>
+<linearGradient id="tile4" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#5EA8FF"/><stop offset=".45" stop-color="#2B7FFF"/><stop offset="1" stop-color="#0B5ED7"/>
+</linearGradient>
+<linearGradient id="front4" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#3E8BFF"/><stop offset="1" stop-color="#166FE5"/>
+</linearGradient>
+<clipPath id="tileclip4"><rect x="28" y="28" width="200" height="200" rx="46"/></clipPath>
+<clipPath id="frontclip4"><rect x="30" y="86" width="196" height="140" rx="20"/></clipPath>
+</defs><rect x="30" y="36" width="200" height="200" rx="46" fill="#0A3D91" opacity=".22"/>
+<rect x="28" y="28" width="200" height="200" rx="46" fill="url(#tile4)"/>
+<g clip-path="url(#tileclip4)"><ellipse cx="128" cy="26" rx="140" ry="86" fill="#FFFFFF" opacity=".20"/></g>
+<rect x="46" y="84" width="164" height="92" rx="14" fill="#FFFFFF"/><rect x="66" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="86" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="106" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="126" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="146" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="166" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="186" y="104" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="66" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="86" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="106" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="126" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="146" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="166" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="186" y="130" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="84" y="156" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="104" y="156" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="124" y="156" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="144" y="156" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="164" y="156" width="13" height="13" rx="3" fill="#2F7FFF"/><rect x="100" y="176" width="0" height="0"/></svg>
