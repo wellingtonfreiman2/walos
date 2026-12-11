@@ -24,7 +24,7 @@ fi
 # Garante o Look and Feel persistido no kdeglobals do usuario.
 if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.walos.desktop 2>/dev/null || true
-    kwriteconfig6 --file kdeglobals --group Icons --key Theme Plasma6-Blue 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme "Breeze Chameleon Light" 2>/dev/null || true
     # Splash "Bem-Vindo" do WalOS, independente do tema aplicado acima
     kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.walos.desktop 2>/dev/null || true
 fi

@@ -50,6 +50,9 @@ REQUIRED=(
     iso/airootfs/usr/share/icons/Plasma6-Blue/index.theme
     iso/airootfs/usr/share/icons/Plasma6-Blue/scalable/places/folder-home.svg
     iso/airootfs/usr/share/icons/Plasma6-Blue/scalable/apps/org.kde.discover.svg
+    iso/airootfs/usr/local/bin/walos-appimage-install
+    "iso/airootfs/usr/share/icons/Breeze Chameleon Light/index.theme"
+    "iso/airootfs/usr/share/icons/Breeze Chameleon Light/places/64/folder-download.svg"
     iso/airootfs/etc/os-release
     iso/airootfs/etc/pacman.conf
     iso/airootfs/etc/sddm.conf.d/10-walos.conf
@@ -241,13 +244,43 @@ grep -q 'MENU BACKGROUND splash.png' iso/syslinux/archiso_head.cfg \
     && pass "menu BIOS (syslinux) com fundo" \
     || fail "MENU BACKGROUND ausente no syslinux"
 
-grep -q '^Theme=Plasma6-Blue$' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
-    && pass "tema de icones Plasma6-Blue padrao" \
-    || fail "tema de icones padrao nao e Plasma6-Blue"
+grep -q '^Theme=Breeze Chameleon Light$' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
+    && pass "tema de icones padrao Breeze Chameleon Light" \
+    || fail "tema de icones padrao nao e Breeze Chameleon Light"
 
-grep -q '^Inherits=WalOS-Breeze' iso/airootfs/usr/share/icons/Plasma6-Blue/index.theme \
-    && pass "Plasma6-Blue herda WalOS-Breeze (logo do menu)" \
-    || fail "heranca da logo do menu ausente no customize"
+grep -q '^Inherits=WalOS-Breeze' "iso/airootfs/usr/share/icons/Breeze Chameleon Light/index.theme" \
+    && pass "Chameleon herda WalOS-Breeze (logo do menu)" \
+    || fail "Chameleon sem heranca do WalOS-Breeze (logo do menu)"
+
+grep -q '^Inherits=breeze' iso/airootfs/usr/share/icons/WalOS-Breeze/index.theme \
+    && pass "WalOS-Breeze herda breeze (icones fieis ao Breeze)" \
+    || fail "WalOS-Breeze nao herda breeze"
+
+[ -f iso/airootfs/usr/share/icons/WalOS-Breeze/places/48/start-here.png ] \
+    && pass "logo do menu iniciar presente no WalOS-Breeze" \
+    || fail "logo do menu iniciar ausente no WalOS-Breeze"
+
+if find "iso/airootfs/usr/share/icons/Breeze Chameleon Light" -name 'start-here*' | grep -q .; then
+    fail "start-here proprio no Chameleon (logo do menu seria trocada)"
+else
+    pass "Chameleon sem start-here proprio (logo do menu preservada)"
+fi
+
+[ ! -e iso/airootfs/usr/share/icons/WalOS-Breeze-Simbolos ] \
+    && pass "tema Simbolos removido" \
+    || fail "tema WalOS-Breeze-Simbolos ainda presente no ISO"
+
+grep -qx 'fuse2' iso/packages.x86_64 \
+    && pass "suporte a AppImage (fuse2) nos pacotes" \
+    || fail "fuse2 ausente nos pacotes (AppImage sem FUSE)"
+
+grep -q 'appimageApps' iso/airootfs/usr/local/bin/walos-store \
+    && pass "loja com suporte a AppImage" \
+    || fail "suporte a AppImage ausente na loja"
+
+grep -q '_prefetch_store_icons' iso/airootfs/usr/local/bin/walos-store \
+    && pass "loja baixa icones reais do catalogo (cache Flathub)" \
+    || fail "prefetch de icones reais ausente na loja"
 
 grep -q 'panel.opacity = "opaque"' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
     && pass "painel opaco e nao flutuante" \

@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+#
+# WalOS - instalador de AppImage para o usuário atual (sem root).
+#
+#   walos-appimage-install install <arquivo.AppImage>
+#       Copia o AppImage para ~/Applications/, extrai o .desktop e o
+#       ícone de dentro dele (--appimage-extract) e registra a entrada
+#       em ~/.local/share/applications (aparece no menu KDE).
+#   walos-appimage-install remove <destino|appid>
+#       Remove a entrada do menu, o ícone e a cópia em ~/Applications.
+#   walos-appimage-install list
+#       Lista os AppImages instalados (appid<TAB>destino<TAB>desktop).
+#
+# Requer somente o runtime do AppImage conseguir extrair a si mesmo
+# (funciona sem FUSE) e coreutils/findutils (já estão no sistema).
+set -euo pipefail
+
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ICONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+BIN_DIR="$HOME/Applications"
+
+die() { printf 'erro: %s\n' "$*" >&2; exit 1; }
+sanitize() { printf '%s' "$1" | tr -cd 'A-Za-z0-9._-' | sed 's/^\.*//'; }
+
+desktop_field() { # arquivo chave [preferida-localizada]; sempre sai 0
+    local file="$1" key="$2" loc="${3:-}"
+    if [ -n "$loc" ]; then
+        grep -m1 "^${key}\[${loc}\]=" "$file" 2>/dev/null | cut -d= -f2- | tr -d '\r' && return 0
+    fi
+    { grep -m1 "^${key}=" "$file" 2>/dev/null | cut -d= -f2- | tr -d '\r'; } || true
+    return 0
+}
+
+find_desktop_for() { # destino absoluto -> caminho do .desktop ou vazio
+    local dest="$1" f
+    for f in "$APPS_DIR"/*.desktop; do
+        [ -e "$f" ] || continue
+        if grep -q "^X-WalOS-AppImage=$(printf '%s' "$dest" | sed 's/[].[\*^$]/\\&/g')$" "$f" 2>/dev/null; then
+            printf '%s' "$f"; return 0
+        fi
+    done
+    return 0
+}
+
+install_appimage() {
+    local src="$1"
+    [ -f "$src" ] || die "arquivo não encontrado: $src"
+    case "$src" in
+        *.AppImage|*.appimage) : ;;
+        *) die "não parece um AppImage: $src" ;;
+    esac
+    src="$(readlink -f "$src")"
+
+    local tmp
+    tmp="$(mktemp -d)"
+    # shellcheck disable=SC2064
+    trap "rm -rf '$tmp'" EXIT
+    (cd "$tmp" && "$src" --appimage-extract >/dev/null 2>&1) \
+        || die "falha ao extrair o AppImage (arquivo inválido ou corrompido): $src"
+    local root="$tmp/squashfs-root"
+    [ -d "$root" ] || die "extração não gerou squashfs-root: $src"
+
+    local desktop
+    desktop="$(find "$root" -maxdepth 4 -name '*.desktop' | head -n 1)"
+    [ -n "$desktop" ] || die "AppImage sem arquivo .desktop interno: $src"
+
+    local appid name iconname categories
+    appid="$(sanitize "$(basename "$desktop" .desktop)")"
+    [ -n "$appid" ] || appid="$(sanitize "$(basename "$src" | sed 's/\.AppImage$//; s/\.appimage$//')")"
+    [ -n "$appid" ] || appid="appimage"
+    name="$(desktop_field "$desktop" Name pt_BR)"
+    [ -n "$name" ] || name="$(basename "$src")"
+    iconname="$(desktop_field "$desktop" Icon)"
+    categories="$(desktop_field "$desktop" Categories)"
+
+    # Ícone: procura pelo nome do tema dentro do AppImage; reservas:
+    # .DirIcon, pixmaps e qualquer png/svg na raiz extraída.
+    local iconfile=""
+    if [ -n "$iconname" ]; then
+        iconfile="$(find "$root" -name "${iconname}.svg" -o -name "${iconname}.png" 2>/dev/null | head -n 1)"
+    fi
+    if [ -z "$iconfile" ] && [ -e "$root/.DirIcon" ]; then
+        iconfile="$(readlink -f "$root/.DirIcon")"
+    fi
+    if [ -z "$iconfile" ]; then
+        iconfile="$(find "$root" -maxdepth 6 \( -name '*.png' -o -name '*.svg' \) 2>/dev/null | head -n 1)"
+    fi
+
+    mkdir -p "$BIN_DIR" "$APPS_DIR"
+    local dest="$BIN_DIR/$(basename "$src")"
+    cp -f "$src" "$dest"
+    chmod +x "$dest"
+
+    local icon_path=""
+    if [ -n "$iconfile" ] && [ -f "$iconfile" ]; then
+        local ext="${iconfile##*.}"
+        case "$ext" in png|svg) : ;; *) ext="png" ;; esac
+        local icon_dir="$ICONS_DIR/256x256/apps"
+        mkdir -p "$icon_dir"
+        icon_path="$icon_dir/$appid.$ext"
+        cp -f "$iconfile" "$icon_path"
+    fi
+
+    {
+        printf '[Desktop Entry]\n'
+        printf 'Type=Application\n'
+        printf 'Name=%s\n' "$name"
+        printf 'Exec=%s %%U\n' "$dest"
+        if [ -n "$icon_path" ]; then
+            printf 'Icon=%s\n' "$icon_path"
+        elif [ -n "$iconname" ]; then
+            printf 'Icon=%s\n' "$iconname"
+        fi
+        [ -n "$categories" ] && printf 'Categories=%s\n' "$categories"
+        printf 'Comment=AppImage instalado pelo WalOS\n'
+        printf 'Terminal=false\n'
+        printf 'X-WalOS-AppImage=%s\n' "$dest"
+    } > "$APPS_DIR/$appid.desktop"
+
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f "$ICONS_DIR" >/dev/null 2>&1 || true
+    printf 'OK: %s instalado em %s (menu: %s)\n' "$name" "$dest" "$APPS_DIR/$appid.desktop"
+}
+
+remove_appimage() {
+    local arg="$1" desktop=""
+    if [ -f "$APPS_DIR/$arg.desktop" ]; then
+        desktop="$APPS_DIR/$arg.desktop"
+    else
+        desktop="$(find_desktop_for "$arg")"
+    fi
+    if [ -z "$desktop" ]; then
+        case "$arg" in
+            *.desktop) [ -f "$arg" ] && desktop="$arg" ;;
+        esac
+    fi
+    [ -n "$desktop" ] && [ -f "$desktop" ] || die "AppImage instalado não encontrado: $arg"
+    local dest icon
+    dest="$(desktop_field "$desktop" X-WalOS-AppImage)"
+    icon="$(desktop_field "$desktop" Icon)"
+    rm -f "$desktop"
+    [ -n "$dest" ] && rm -f "$dest"
+    case "$icon" in
+        "$ICONS_DIR"/*) rm -f "$icon" ;;
+    esac
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f "$ICONS_DIR" >/dev/null 2>&1 || true
+    printf 'OK: removido %s\n' "${dest:-$arg}"
+}
+
+list_appimages() {
+    local f dest appid
+    for f in "$APPS_DIR"/*.desktop; do
+        [ -e "$f" ] || continue
+        grep -q '^X-WalOS-AppImage=' "$f" 2>/dev/null || continue
+        dest="$(desktop_field "$f" X-WalOS-AppImage)"
+        [ -f "$dest" ] || continue
+        appid="$(basename "$f" .desktop)"
+        printf '%s\t%s\t%s\n' "$appid" "$dest" "$f"
+    done
+}
+
+case "${1:-}" in
+    install) [ $# -eq 2 ] || die "uso: $0 install <arquivo.AppImage>"; install_appimage "$2" ;;
+    remove)  [ $# -eq 2 ] || die "uso: $0 remove <destino|appid>"; remove_appimage "$2" ;;
+    list)    list_appimages ;;
+    *) die "uso: $0 install <arquivo.AppImage> | remove <destino|appid> | list" ;;
+esac

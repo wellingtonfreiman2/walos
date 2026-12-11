@@ -33,7 +33,7 @@ WalOS, suporte a **Secure Boot com senha MOK pedida durante a instalação** e u
   - senha MOK pedida durante a instalação;
   - hook do pacman reassina kernel/GRUB após atualizações.
 - **Tela de boot (Plymouth)** com o papel de parede WalOS em tela cheia e barra de progresso (com diálogo de senha para discos LUKS), **menus de boot com logo e fundo** (Syslinux na BIOS e GRUB na UEFI, mesmo tema no GRUB do sistema instalado) e **splash “Bem-Vindo”** ao logar, com logo do sistema e barra de progresso até a sessão abrir.
-- **Ícones Plasma6-Blue** como tema de ícones padrão (pasta azul arredondada com símbolo próprio por categoria — casinha no Home, seta nos Downloads, folha nos Documentos etc. — e loja `org.kde.discover` incluída), herdando do `WalOS-Breeze` para o botão do menu continuar com a logo do WalOS; painel inferior **não flutuante e opaco**.
+- **Tema de ícones Breeze Chameleon Light** (padrão): ícones baseados no Breeze cujas **pastas mudam de cor com o esquema de cores do Plasma** (o “camaleão”), com os símbolos nas pastas; **sem `start-here` próprio** — herdando do `WalOS-Breeze` para o botão do menu continuar com a **logo do WalOS**. `WalOS-Breeze` (Breeze puro) e `Plasma6-Blue` continuam no ISO como alternativas no seletor de temas (ambos também herdando a logo); painel inferior **não flutuante e opaco**. A WalOS Store resolve cada ícone pelo tema atual/`hicolor` e pelo ícone real do Flatpak (cache AppStream/exports, montado uma vez na carga — sem travar a interface), com reserva pela categoria do AppStream, em vez de ícone genérico de pasta; na abertura, a loja baixa para cache (`~/.cache/walos-store/icons`) os ícones reais dos apps do catálogo curado a partir do Flathub, para que programas ainda não instalados (LibreWolf, Falkon, Spotify...) apareçam com o ícone próprio. **AppImage**: dá para instalar pela WalOS Store (seção Instalados → “Instalar AppImage...”, copia para `~/Applications` e registra no menu) ou pelo helper `walos-appimage-install`; o suporte FUSE vem do pacote `fuse2`.
 - **Central de Jogos** (`walos-gaming-setup`): Steam, Lutris, GameMode,
   MangoHud, Goverlay, Wine CachyOS, Vulkan, gamescope, Heroic, Faugus,
   ProtonUp-Qt, `scx-scheds`, ananicy, zram e monitoramento.
@@ -103,7 +103,8 @@ walos/
             ├── local/share/walos/
             ├── share/plasma/look-and-feel/org.walos.desktop/
             ├── share/wallpapers/WalOS/
-            ├── share/icons/Plasma6-Blue/   (padrão; tools/build-plasma6-blue-icons.py)
+            ├── share/icons/Breeze Chameleon Light/ (padrão; tema upstream L4ki, sem start-here próprio)
+            ├── share/icons/Plasma6-Blue/   (alternativa; tools/build-plasma6-blue-icons.py)
             ├── share/icons/WalOS-Breeze/
             └── share/sddm/themes/walos/
 ```
@@ -276,7 +277,11 @@ O script regenera:
 - SDDM: `iso/airootfs/usr/share/sddm/themes/walos/`.
 - Kernel e parâmetros: `iso/profiledef.sh` e
   `iso/airootfs/usr/local/share/walos/files/mkinitcpio.conf`.
-- Tema de ícones Plasma6-Blue: edite `tools/build-plasma6-blue-icons.py` e rode
+- AppImage: helper `iso/airootfs/usr/local/bin/walos-appimage-install`
+  (`install`/`remove`/`list`, sem root) + botão na WalOS Store; suporte
+  FUSE pelo pacote `fuse2` em `iso/packages.x86_64`.
+- Tema de ícones Plasma6-Blue (alternativa): edite
+  `tools/build-plasma6-blue-icons.py` e rode
   `python3 tools/build-plasma6-blue-icons.py` (regenera
   `iso/airootfs/usr/share/icons/Plasma6-Blue/`; sem `start-here` próprio, a
   logo do menu vem do `WalOS-Breeze` herdado).

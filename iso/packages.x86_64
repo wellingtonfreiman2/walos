@@ -162,6 +162,7 @@ cachyos-v4-mirrorlist
 python-pyqt6
 archlinux-appstream-data
 flatpak
+fuse2
 
 ## Utilitarios de diagnostico
 inxi

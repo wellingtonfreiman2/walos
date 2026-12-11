@@ -9,6 +9,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 ApplicationWindow {
     id: window
@@ -27,6 +28,7 @@ ApplicationWindow {
     property string currentCategory: ""
     property var installedNative: []
     property var installedFlat: []
+    property var installedAppImage: []
     property var detail: ({source: "", id: "", name: "", summary: "", description: "", developer: "", icon: "", repo: "", version: "", installedVersion: "", downloadSize: "", installedSize: "", screenshots: [], installed: false})
     property int lastPage: 0
 
@@ -68,6 +70,7 @@ ApplicationWindow {
         var data = JSON.parse(backend.installedApps(flatpakOn));
         installedNative = data.native;
         installedFlat = data.flatpak;
+        installedAppImage = JSON.parse(backend.appimageApps());
     }
 
     function openDetails(app) {
@@ -485,6 +488,37 @@ ApplicationWindow {
                                 opacity: 0.7
                             }
                         }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 16
+
+                            RowLayout {
+                                Layout.leftMargin: 16
+                                Layout.rightMargin: 16
+                                Layout.fillWidth: true
+                                Label {
+                                    font.bold: true
+                                    font.pixelSize: 20
+                                    text: "Apps AppImage"
+                                }
+                                Item { Layout.fillWidth: true }
+                                Button {
+                                    text: "Instalar AppImage..."
+                                    onClicked: appImageDialog.open()
+                                }
+                            }
+                            Repeater {
+                                model: window.installedAppImage
+                                delegate: installedDelegate
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: window.installedAppImage.length === 0
+                                text: "Nenhum AppImage instalado — use “Instalar AppImage...” para adicionar um arquivo .AppImage"
+                                opacity: 0.7
+                            }
+                        }
                     }
                 }
 
@@ -855,6 +889,21 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+
+    // Seletor de arquivo para instalar um .AppImage pela loja
+    FileDialog {
+        id: appImageDialog
+        title: "Escolher arquivo AppImage"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["AppImage (*.AppImage *.appimage)"]
+        onAccepted: {
+            window.opTitle = "Instalar AppImage";
+            window.opLog = "";
+            window.opResultText = "";
+            window.opRunning = true;
+            backend.installAppImage(selectedFile.toLocalFile());
         }
     }
 }

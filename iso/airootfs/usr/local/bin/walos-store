@@ -14,6 +14,7 @@ Instalar/remover usa o helper pkexec walos-store-helper (ações
 polkit próprias). Nenhum pacote AUR é usado.
 """
 
+import concurrent.futures
 import glob
 import gzip
 import json
@@ -28,12 +29,13 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
 HELPER = "/usr/local/bin/walos-store-helper"
+APPIMAGE_HELPER = "/usr/local/bin/walos-appimage-install"
 
 # Categorias curadas (somente pacotes dos repositórios oficiais Arch/CachyOS).
 CATEGORIES = [
-    ("Navegadores", "web-browser",
+    ("Navegadores", "internet-web-browser",
      ["firefox", "librewolf", "chromium", "epiphany", "falkon", "qutebrowser", "torbrowser-launcher"]),
-    ("Comunicação", "im-internet",
+    ("Comunicação", "internet-mail",
      ["telegram-desktop", "discord", "signal-desktop", "element-desktop", "neochat", "fractal", "mumble"]),
     ("Áudio e Vídeo", "audio-x-generic",
      ["vlc", "mpv", "audacious", "strawberry", "lollypop", "elisa", "obs-studio", "kdenlive", "handbrake"]),
@@ -60,6 +62,60 @@ FLATPAK_FEATURED = [
 
 CATEGORY_ICON_FALLBACK = "applications-other"
 
+# Pacote nativo -> app Flathub equivalente, para baixar o ícone real
+# do catálogo curado quando ele não existe no sistema (o Breeze não
+# desenha marcas de terceiros e o pacote ainda não está instalado).
+FLATHUB_ICON_MAP = {
+    "firefox": "org.mozilla.firefox",
+    "librewolf": "io.gitlab.librewolf-community",
+    "chromium": "org.chromium.Chromium",
+    "epiphany": "org.gnome.Epiphany",
+    "falkon": "org.kde.falkon",
+    "qutebrowser": "org.qutebrowser.qutebrowser",
+    "telegram-desktop": "org.telegram.desktop",
+    "discord": "com.discordapp.Discord",
+    "signal-desktop": "org.signal.Signal",
+    "element-desktop": "im.riot.Riot",
+    "neochat": "org.kde.neochat",
+    "fractal": "org.gnome.Fractal",
+    "mumble": "info.mumble.Mumble",
+    "vlc": "org.videolan.VLC",
+    "mpv": "io.mpv.Mpv",
+    "audacious": "org.atheme.audacious",
+    "strawberry": "org.strawberrymusicplayer.strawberry",
+    "lollypop": "org.gnome.Lollypop",
+    "elisa": "org.kde.elisa",
+    "obs-studio": "com.obsproject.Studio",
+    "kdenlive": "org.kde.kdenlive",
+    "handbrake": "fr.handbrake.ghb",
+    "steam": "com.valvesoftware.Steam",
+    "lutris": "net.lutris.Lutris",
+    "prismlauncher": "org.prismlauncher.PrismLauncher",
+    "code": "com.visualstudio.code",
+    "vscodium": "com.vscodium.codium",
+    "kate": "org.kde.kate.desktop",
+    "kdevelop": "org.kde.kdevelop",
+    "qtcreator": "io.qt.QtCreator",
+    "neovim": "io.neovim.nvim",
+    "gimp": "org.gimp.GIMP",
+    "krita": "org.kde.krita",
+    "inkscape": "org.inkscape.Inkscape",
+    "blender": "org.blender.Blender",
+    "darktable": "org.darktable.Darktable",
+    "rawtherapee": "com.rawtherapee.RawTherapee",
+    "digikam": "org.kde.digikam",
+    "libreoffice-fresh": "org.libreoffice.LibreOffice",
+    "calligra": "org.kde.calligra",
+    "okular": "org.kde.okular",
+    "scribus": "net.scribus.Scribus",
+    "pdfarranger": "com.github.jeromerobert.pdfarranger",
+    "keepassxc": "org.keepassxc.KeePassXC",
+    "localsend": "org.localsend.localsend_app",
+    "yakuake": "org.kde.yakuake",
+    "pika-backup": "org.gnome.World.PikaBackup",
+    "filelight": "org.kde.filelight",
+}
+
 
 def _run(cmd, timeout=120):
     try:
@@ -69,11 +125,21 @@ def _run(cmd, timeout=120):
 
 
 _ICON_CACHE = {}
+_THEME_CHAIN_CACHE = None
+_FLATPAK_ICON_INDEX = None
+_FLATPAK_LOCK = threading.Lock()
 
 
 def _icon_theme_chain():
     """Tema de ícones atual + heranças (via index.theme), sem usar o
-    motor de ícones do Qt (image://icon trava neste contexto PyQt)."""
+    motor de ícones do Qt (image://icon trava neste contexto PyQt).
+
+    O resultado é calculado uma única vez: esta função é chamada a
+    cada resolução de ícone e reler os index.theme/clube a cada
+    chamada travava a interface."""
+    global _THEME_CHAIN_CACHE
+    if _THEME_CHAIN_CACHE is not None:
+        return list(_THEME_CHAIN_CACHE)
     chain = []
     seen = set()
 
@@ -92,7 +158,9 @@ def _icon_theme_chain():
             pass
 
     current = "breeze"
-    for cfg_path in (os.path.expanduser("~/.config/kdeglobals"), "/etc/xdg/kdeglobals"):
+    # sistema primeiro, usuário por último: o tema escolhido pelo
+    # usuário tem prioridade sobre o fallback de /etc/xdg
+    for cfg_path in ("/etc/xdg/kdeglobals", os.path.expanduser("~/.config/kdeglobals")):
         try:
             in_icons = False
             for line in open(cfg_path, encoding="utf-8", errors="ignore"):
@@ -104,11 +172,135 @@ def _icon_theme_chain():
         except OSError:
             continue
     add(current)
-    add("Plasma6-Blue")
+    # Sem forçar temas aqui: os ícones de programas seguem fiéis ao
+    # tema atual do sistema (WalOS-Breeze/Breeze) e às suas heranças.
     add("WalOS-Breeze")
     add("breeze")
     add("hicolor")
+    _THEME_CHAIN_CACHE = list(chain)
     return chain
+
+
+def _flatpak_icon_index():
+    """Índice nome->arquivo dos ícones REAIS dos Flatpaks, montado uma
+    única vez (na thread de carga do backend, não na da interface):
+    cache de ícones do AppStream do remote (o mesmo download que traz
+    o catálogo) + exports dos Flatpaks instalados. É daí que vêm os
+    ícones próprios do Spotify/Firefox/etc. quando o tema não os tem
+    (o Breeze não desenha marcas de terceiros). Fazer glob recursivo
+    por ícone, a cada chamada da interface, travava a loja."""
+    global _FLATPAK_ICON_INDEX
+    if _FLATPAK_ICON_INDEX is not None:
+        return _FLATPAK_ICON_INDEX
+    with _FLATPAK_LOCK:
+        if _FLATPAK_ICON_INDEX is not None:
+            return _FLATPAK_ICON_INDEX
+        home = os.path.expanduser("~")
+        rank = {"128x128": 0, "64x64": 1, "256x256": 2, "512x512": 3}
+        found = {}  # stem -> (rank, caminho); menor rank vence
+        for root in ("/var/lib/flatpak/appstream",
+                     os.path.join(home, ".local/share/flatpak/appstream")):
+            if not os.path.isdir(root):
+                continue
+            for dirpath, _dirs, files in os.walk(root):
+                parts = dirpath.split(os.sep)
+                if len(parts) < 3 or parts[-1] != "apps" or parts[-3] != "icons":
+                    continue
+                r = rank.get(parts[-2], 4)
+                for fn in files:
+                    stem, ext = os.path.splitext(fn)
+                    if ext not in (".png", ".svg"):
+                        continue
+                    cur = found.get(stem)
+                    if cur is None or r < cur[0]:
+                        found[stem] = (r, os.path.join(dirpath, fn))
+        for root in ("/var/lib/flatpak/exports/share/icons/hicolor",
+                     os.path.join(home, ".local/share/flatpak/exports/share/icons/hicolor")):
+            for s in ("scalable", "512x512", "256x256", "128x128", "64x64", "48x48", "32x32"):
+                d = os.path.join(root, s, "apps")
+                if not os.path.isdir(d):
+                    continue
+                for fn in os.listdir(d):
+                    stem, ext = os.path.splitext(fn)
+                    if ext in (".svg", ".png") and stem not in found:
+                        found[stem] = (0, os.path.join(d, fn))
+        _FLATPAK_ICON_INDEX = {k: v[1] for k, v in found.items()}
+        return _FLATPAK_ICON_INDEX
+
+
+def _flatpak_icon_file(name):
+    return _flatpak_icon_index().get(name, "")
+
+
+def _store_icon_dir():
+    return os.path.join(os.path.expanduser("~"), ".cache", "walos-store", "icons")
+
+
+def _store_icon_file(name):
+    if not name:
+        return ""
+    p = os.path.join(_store_icon_dir(), name + ".png")
+    return p if os.path.isfile(p) and os.path.getsize(p) > 0 else ""
+
+
+def _prefetch_store_icons():
+    """Baixa (uma vez, com cache) os ícones reais do catálogo curado a
+    partir do CDN de ícones do Flathub. Roda na thread de carga do
+    backend, com orçamento total de ~25s: sem rede, falha rápido em
+    paralelo e a loja abre com os fallbacks por categoria."""
+    targets = {}  # flathub_id -> [nomes de cache]
+    for pkg, fid in FLATHUB_ICON_MAP.items():
+        targets.setdefault(fid, []).extend([pkg, fid])
+    for appid in FLATPAK_FEATURED:
+        names = [appid]
+        short = appid.split(".")[-1].lower()
+        if short and short not in ("desktop", "application"):
+            names.append(short)
+        targets.setdefault(appid, []).extend(names)
+    cache_dir = _store_icon_dir()
+    jobs = []
+    for fid, names in targets.items():
+        if all(os.path.isfile(os.path.join(cache_dir, n + ".png")) for n in names):
+            continue
+        jobs.append((fid, names))
+    if not jobs:
+        return
+    os.makedirs(cache_dir, exist_ok=True)
+
+    def download(job):
+        fid, names = job
+        for size in ("128x128", "64x64"):
+            url = (f"https://dl.flathub.org/repo/appstream/x86_64/icons/"
+                   f"{size}/{fid}.png")
+            tmp = os.path.join(cache_dir, f".{names[0]}.part")
+            _run(["curl", "-fsSL", "-m", "8", "-o", tmp, url], timeout=15)
+            if os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+                for n in names:
+                    dest = os.path.join(cache_dir, n + ".png")
+                    try:
+                        if os.path.abspath(dest) != os.path.abspath(tmp):
+                            with open(tmp, "rb") as fh:
+                                data = fh.read()
+                            with open(dest, "wb") as fh:
+                                fh.write(data)
+                    except OSError:
+                        pass
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                return
+
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+    try:
+        futures = [ex.submit(download, job) for job in jobs]
+        try:
+            for _f in concurrent.futures.as_completed(futures, timeout=25):
+                pass
+        except TimeoutError:
+            pass
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
 
 
 def _resolve_icon(name):
@@ -116,16 +308,16 @@ def _resolve_icon(name):
         return ""
     if name in _ICON_CACHE:
         return _ICON_CACHE[name]
-    result = ""
+    result = _flatpak_icon_file(name) or _store_icon_file(name)
     contexts = ["scalable/apps", "scalable/places", "scalable/actions",
                 "scalable/devices", "scalable/mimetypes", "scalable/status",
                 "scalable/emblems", "scalable/categories"]
     sizes = ["256x256", "128x128", "64x64", "48x48", "32x32", "22x22", "16x16"]
-    for theme in _icon_theme_chain():
+    for theme in _icon_theme_chain() if not result else []:
         base = f"/usr/share/icons/{theme}"
         dirs = [f"{base}/{c}" for c in contexts]
         for s in sizes:
-            for c in ("apps", "places", "actions", "status", "devices", "mimetypes", "emblems"):
+            for c in ("apps", "places", "actions", "status", "devices", "mimetypes", "emblems", "categories"):
                 dirs.append(f"{base}/{s}/{c}")
         for d in dirs:
             for ext in ("svg", "svgz", "png", "jpg", "xpm"):
@@ -141,13 +333,50 @@ def _resolve_icon(name):
     return result
 
 
-def _icon_for(candidates):
-    """Retorna o CAMINHO do arquivo de ícone (o QML nunca usa image://icon)."""
+# Categoria do AppStream -> ícone temático de reserva (quando o app
+# não tem ícone próprio no tema nem no cache do Flatpak). Ordem
+# importa: a primeira correspondência vence.
+_AS_ICON_MAP = [
+    (("WebBrowser",), "internet-web-browser"),
+    (("InstantMessaging", "Chat"), "internet-mail"),
+    (("Audio", "Music", "Player"), "audio-x-generic"),
+    (("Video", "Recorder", "AudioVideo"), "multimedia-player"),
+    (("Graphics", "Photography"), "applications-graphics"),
+    (("Game",), "applications-games"),
+    (("Development",), "applications-development"),
+    (("Office", "Productivity"), "applications-office"),
+    (("Education",), "applications-education"),
+    (("Science",), "applications-science"),
+    (("System", "Settings", "Utility", "Utilities"), "applications-system"),
+    (("Network",), "applications-internet"),
+]
+
+
+def _fallback_icon(meta, section_icon=None):
+    if section_icon:
+        return section_icon
+    cats = set((meta or {}).get("categories") or [])
+    for keys, icon in _AS_ICON_MAP:
+        if cats & set(keys):
+            return icon
+    return CATEGORY_ICON_FALLBACK
+
+
+def _icon_for(candidates, fallback=None):
+    """Retorna o CAMINHO do arquivo de ícone (o QML nunca usa image://icon).
+
+    Tenta, nesta ordem: os nomes candidatos (ícone do AppStream, appid,
+    pacote...), o ícone de reserva da categoria do app e, por último,
+    o genérico applications-other."""
     for name in candidates:
         path = _resolve_icon(name)
         if path:
             return path
-    return _resolve_icon(CATEGORY_ICON_FALLBACK) or _resolve_icon("application-x-executable")
+    for name in (fallback, CATEGORY_ICON_FALLBACK):
+        path = _resolve_icon(name)
+        if path:
+            return path
+    return _resolve_icon("application-x-executable")
 
 
 def _clean_desc(elem):
@@ -202,6 +431,8 @@ class Backend(QObject):
         self._load_pacman()
         self._load_appstream()
         self._load_flatpak_installed()
+        _flatpak_icon_index()  # aquece o índice na thread de carga, não na da UI
+        _prefetch_store_icons()  # baixa os ícones reais do catálogo (cache local)
         self._ready = True
         QMetaObject.invokeMethod(self, "_emit_ready", Qt.ConnectionType.QueuedConnection)
 
@@ -292,12 +523,12 @@ class Backend(QObject):
     def _all_native_ids(self):
         return set(self._native) | set(self._as_by_pkg)
 
-    def _native_app(self, pkgname):
+    def _native_app(self, pkgname, section_icon=None):
         info = self._native.get(pkgname, {})
         meta = self._as_by_pkg.get(pkgname, {})
         name = meta.get("name") or pkgname
         summary = meta.get("summary") or info.get("desc", "")
-        icon = _icon_for([meta.get("icon"), pkgname, "applications-other"])
+        icon = _icon_for([meta.get("icon"), pkgname], _fallback_icon(meta, section_icon))
         repo_raw = info.get("repo", "")
         repo_label = "CachyOS" if "cachyos" in repo_raw else (repo_raw.capitalize() or "Arch")
         version = info.get("version") or meta.get("version", "") or self._installed.get(pkgname, "")
@@ -313,8 +544,8 @@ class Backend(QObject):
         name = (inst or {}).get("name") or meta.get("name") or appid
         summary = meta.get("summary") or ""
         short = appid.split(".")[-1].lower() if "." in appid else appid.lower()
-        cands = [meta.get("icon"), appid] + ([] if short in ("desktop", "application") else [short]) + ["applications-other"]
-        icon = _icon_for(cands)
+        cands = [meta.get("icon"), appid] + ([] if short in ("desktop", "application") else [short])
+        icon = _icon_for(cands, _fallback_icon(meta))
         return {
             "source": "flatpak", "id": appid, "name": name, "summary": summary,
             "icon": icon, "repo": "Flatpak", "version": (inst or {}).get("version", ""),
@@ -325,8 +556,8 @@ class Backend(QObject):
     @pyqtSlot(bool, result=str)
     def exploreData(self, flatpak_on):
         cats = []
-        for cat_name, _icon, pkgs in CATEGORIES:
-            apps = [self._native_app(p) for p in pkgs if p in self._all_native_ids()]
+        for cat_name, cat_icon, pkgs in CATEGORIES:
+            apps = [self._native_app(p, cat_icon) for p in pkgs if p in self._all_native_ids()]
             if apps:
                 cats.append({"name": cat_name, "apps": apps})
         featured = []
@@ -341,9 +572,9 @@ class Backend(QObject):
 
     @pyqtSlot(str, bool, result=str)
     def categoryApps(self, category, flatpak_on):
-        for cat_name, _icon, pkgs in CATEGORIES:
+        for cat_name, cat_icon, pkgs in CATEGORIES:
             if cat_name == category:
-                return json.dumps([self._native_app(p) for p in pkgs if p in self._all_native_ids()],
+                return json.dumps([self._native_app(p, cat_icon) for p in pkgs if p in self._all_native_ids()],
                                   ensure_ascii=False)
         return "[]"
 
@@ -382,7 +613,7 @@ class Backend(QObject):
                 "source": "arch", "id": pkgname,
                 "name": meta.get("name") or pkgname,
                 "summary": meta.get("summary") or (info["desc"] if info else ""),
-                "icon": _icon_for([meta.get("icon"), pkgname, "applications-other"]),
+                "icon": _icon_for([meta.get("icon"), pkgname], _fallback_icon(meta)),
                 "repo": ("CachyOS" if info and "cachyos" in info["repo"]
                          else (info["repo"].capitalize() if info else "Instalado")),
                 "version": ver, "installed": True,
@@ -409,7 +640,7 @@ class Backend(QObject):
                 "summary": meta.get("summary") or info.get("desc", ""),
                 "description": meta.get("description") or info.get("desc", ""),
                 "developer": meta.get("developer", ""),
-                "icon": _icon_for([meta.get("icon"), app_id, "applications-other"]),
+                "icon": _icon_for([meta.get("icon"), app_id], _fallback_icon(meta)),
                 "repo": fields.get("Repository", info.get("repo", "")),
                 "version": fields.get("Version", info.get("version", "")),
                 "installedVersion": self._installed.get(app_id, ""),
@@ -426,7 +657,7 @@ class Backend(QObject):
             "summary": meta.get("summary", ""),
             "description": meta.get("description", ""),
             "developer": meta.get("developer", ""),
-            "icon": _icon_for([meta.get("icon"), app_id] + ([] if app_id.split(".")[-1].lower() in ("desktop", "application") else [app_id.split(".")[-1].lower()]) + ["applications-other"]),
+            "icon": _icon_for([meta.get("icon"), app_id] + ([] if app_id.split(".")[-1].lower() in ("desktop", "application") else [app_id.split(".")[-1].lower()]), _fallback_icon(meta)),
             "repo": "Flatpak (Flathub)",
             "version": (inst or {}).get("version", ""),
             "installedVersion": (inst or {}).get("version", ""),
@@ -436,7 +667,7 @@ class Backend(QObject):
         }, ensure_ascii=False)
 
     # ------------------------------------------------------------------
-    def _start_op(self, args):
+    def _start_op(self, args, elevate=True):
         if self._op is not None:
             return
         self.opOutput.emit(" ".join(args) + "\n")
@@ -450,7 +681,10 @@ class Backend(QObject):
             self.opFinished.emit(ok, "Concluído." if ok else f"Falhou (código {code}).")
         proc.finished.connect(_done)
         self._op = proc
-        proc.start("pkexec", [HELPER] + args)
+        if elevate:
+            proc.start("pkexec", [HELPER] + args)
+        else:
+            proc.start(args[0], args[1:])
 
     @pyqtSlot(str, str)
     def installApp(self, source, app_id):
@@ -463,8 +697,50 @@ class Backend(QObject):
     def removeApp(self, source, app_id):
         if source == "flatpak":
             self._start_op(["flatpak-remove", app_id])
+        elif source == "appimage":
+            self._start_op([APPIMAGE_HELPER, "remove", app_id], elevate=False)
         else:
             self._start_op(["remove", app_id])
+
+    @pyqtSlot(str)
+    def installAppImage(self, path):
+        self._start_op([APPIMAGE_HELPER, "install", path], elevate=False)
+
+    def _appimage_list(self):
+        apps = []
+        apps_dir = os.path.expanduser("~/.local/share/applications")
+        for path in sorted(glob.glob(os.path.join(apps_dir, "*.desktop"))):
+            fields = {}
+            try:
+                for line in open(path, encoding="utf-8", errors="ignore"):
+                    line = line.strip()
+                    if line.startswith("["):
+                        if fields:
+                            break
+                        continue
+                    if "=" in line:
+                        k, v = line.split("=", 1)
+                        fields.setdefault(k.strip(), v.strip())
+            except OSError:
+                continue
+            dest = fields.get("X-WalOS-AppImage", "")
+            if not dest or not os.path.isfile(dest):
+                continue
+            name = fields.get("Name[pt_BR]") or fields.get("Name") or os.path.basename(dest)
+            icon = fields.get("Icon", "")
+            if not (icon.startswith("/") and os.path.isfile(icon)):
+                icon = _resolve_icon(icon)
+            apps.append({
+                "source": "appimage", "id": dest, "name": name,
+                "summary": fields.get("Comment") or "AppImage",
+                "icon": icon, "repo": "AppImage", "version": "",
+                "installed": True,
+            })
+        return apps
+
+    @pyqtSlot(result=str)
+    def appimageApps(self):
+        return json.dumps(self._appimage_list(), ensure_ascii=False)
 
     @pyqtSlot(bool, result=str)
     def refreshFlatpak(self, on):

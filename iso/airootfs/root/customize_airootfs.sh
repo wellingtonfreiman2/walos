@@ -88,11 +88,28 @@ fi
 install -d -m 755 /etc/modprobe.d
 
 # --------------------------------------------------------------------------
-# 7. Tema de icones Plasma6-Blue (padrao; logo do menu preservada via heranca)
-#    O tema ja vem no airootfs (usr/share/icons/Plasma6-Blue, gerado por
-#    tools/build-plasma6-blue-icons.py); aqui so garantimos a heranca.
+# 7. Tema de icones padrao "Breeze Chameleon Light" (pastas mudam com
+#    a cor do esquema do Plasma; logo do menu continua a do WalOS via
+#    heranca do WalOS-Breeze — nenhum start-here proprio).
+#    WalOS-Breeze (Breeze puro) e Plasma6-Blue continuam disponiveis
+#    como alternativas no seletor de temas.
 # --------------------------------------------------------------------------
-log "Ajustando tema de icones Plasma6-Blue..."
+log "Ajustando temas de icones (padrao: Breeze Chameleon Light)..."
+if [ -f "/usr/share/icons/Breeze Chameleon Light/index.theme" ]; then
+    # Herda do WalOS-Breeze para a logo do menu continuar sendo a do WalOS
+    sed -i 's/^Inherits=.*/Inherits=WalOS-Breeze,hicolor/' "/usr/share/icons/Breeze Chameleon Light/index.theme"
+    rm -f "/usr/share/icons/Breeze Chameleon Light"/places/*/start-here* \
+          "/usr/share/icons/Breeze Chameleon Light"/apps/*/start-here* \
+          "/usr/share/icons/Breeze Chameleon Light"/places/symbolic/start-here*
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t "/usr/share/icons/Breeze Chameleon Light" >/dev/null 2>&1 || true
+    fi
+fi
+if [ -f /usr/share/icons/WalOS-Breeze/index.theme ]; then
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/WalOS-Breeze >/dev/null 2>&1 || true
+    fi
+fi
 if [ -f /usr/share/icons/Plasma6-Blue/index.theme ]; then
     # Herda do WalOS-Breeze para o botao do menu continuar com a logo WalOS
     sed -i 's/^Inherits=.*/Inherits=WalOS-Breeze,breeze,hicolor/' /usr/share/icons/Plasma6-Blue/index.theme
