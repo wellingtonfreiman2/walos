@@ -101,7 +101,17 @@ if [ -f /root/icon-themes/Crystalline-20261026.tar.gz ]; then
 fi
 
 # --------------------------------------------------------------------------
-# 8. Plymouth (tela de boot com papel de parede WalOS)
+# 8. Flatpak (loja de apps): remoto Flathub do sistema + catalogo AppStream
+# --------------------------------------------------------------------------
+log "Configurando Flatpak (Flathub)..."
+if command -v flatpak >/dev/null 2>&1; then
+    flatpak remote-add --if-not-exists --system flathub \
+        https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+    flatpak update --appstream >/dev/null 2>&1 || true
+fi
+
+# --------------------------------------------------------------------------
+# 9. Plymouth (tela de boot com papel de parede WalOS)
 # --------------------------------------------------------------------------
 # Define o tema padrao e regenera o initramfs do live para embutir o tema
 # (o mkinitcpio do pacstrap roda antes deste ajuste). No sistema instalado,

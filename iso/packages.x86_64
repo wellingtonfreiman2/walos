@@ -158,6 +158,11 @@ cachyos-mirrorlist
 cachyos-v3-mirrorlist
 cachyos-v4-mirrorlist
 
+## Loja de apps (WalOS Store)
+python-pyqt6
+archlinux-appstream-data
+flatpak
+
 ## Utilitarios de diagnostico
 inxi
 nvtop

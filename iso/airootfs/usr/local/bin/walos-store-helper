@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#
+# WalOS Store - helper privilegiado (chamado via pkexec pela interface).
+# Acoes polkit proprias em /usr/share/polkit-1/actions/org.walos.store.policy
+# (selecionadas pelo argv1). Somente operacoes com nomes validados.
+#
+set -uo pipefail
+
+[ "$(id -u)" -eq 0 ] || exit 1
+
+valid_native() { [[ $1 =~ ^[A-Za-z0-9@._+-]+$ ]]; }
+valid_flatpak() { [[ $1 =~ ^[A-Za-z0-9._-]+$ ]]; }
+
+action="${1:-}"
+shift || true
+[ $# -ge 1 ] || exit 2
+
+case "$action" in
+    install | remove)
+        for pkg in "$@"; do
+            valid_native "$pkg" || exit 2
+        done
+        if [ "$action" = install ]; then
+            exec pacman -S --noconfirm --needed -- "$@"
+        else
+            exec pacman -Rns --noconfirm -- "$@"
+        fi
+        ;;
+    flatpak-install | flatpak-remove)
+        for id in "$@"; do
+            valid_flatpak "$id" || exit 2
+        done
+        if [ "$action" = flatpak-install ]; then
+            exec flatpak install -y --system flathub "$@"
+        else
+            exec flatpak uninstall -y --system "$@"
+        fi
+        ;;
+    *)
+        exit 2
+        ;;
+esac

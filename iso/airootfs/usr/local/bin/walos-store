@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""
+WalOS Store - loja de aplicativos do WalOS.
+
+Backend em Python (PyQt6) + interface QML/Kirigami em
+/usr/share/walos-store/qml/Main.qml.
+
+Fontes de dados (somente leitura, sem root):
+  - pacotes nativos: bancos de sincronismo do pacman (`pacman -Sl`)
+    combinados com o catálogo AppStream (/usr/share/swcatalog)
+  - Flatpak: catálogo AppStream mantido pelo flatpak para os remotes
+    do sistema e lista de instalados (`flatpak list`)
+Instalar/remover usa o helper pkexec walos-store-helper (ações
+polkit próprias). Nenhum pacote AUR é usado.
+"""
+
+import glob
+import gzip
+import json
+import os
+import re
+import subprocess
+import threading
+import xml.etree.ElementTree as ET
+
+from PyQt6.QtCore import QObject, QMetaObject, Qt, QProcess, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtQml import QQmlApplicationEngine
+
+HELPER = "/usr/local/bin/walos-store-helper"
+
+# Categorias curadas (somente pacotes dos repositórios oficiais Arch/CachyOS).
+CATEGORIES = [
+    ("Navegadores", "web-browser",
+     ["firefox", "librewolf", "chromium", "epiphany", "falkon", "qutebrowser", "torbrowser-launcher"]),
+    ("Comunicação", "im-internet",
+     ["telegram-desktop", "discord", "signal-desktop", "element-desktop", "neochat", "fractal", "mumble"]),
+    ("Áudio e Vídeo", "audio-x-generic",
+     ["vlc", "mpv", "audacious", "strawberry", "lollypop", "elisa", "obs-studio", "kdenlive", "handbrake"]),
+    ("Jogos", "applications-games",
+     ["steam", "lutris", "prismlauncher", "mangohud", "gamemode"]),
+    ("Desenvolvimento", "applications-development",
+     ["code", "vscodium", "kate", "kdevelop", "qtcreator", "neovim"]),
+    ("Gráficos e Fotos", "applications-graphics",
+     ["gimp", "krita", "inkscape", "blender", "darktable", "rawtherapee", "digikam"]),
+    ("Escritório", "applications-office",
+     ["libreoffice-fresh", "calligra", "okular", "scribus", "pdfarranger"]),
+    ("Sistema e Utilitários", "applications-system",
+     ["keepassxc", "syncthing", "localsend", "veracrypt", "yakuake", "pika-backup", "filelight"]),
+]
+
+FLATPAK_FEATURED = [
+    "org.mozilla.firefox",
+    "com.spotify.Client",
+    "org.telegram.desktop",
+    "com.discordapp.Discord",
+    "org.videolan.VLC",
+    "com.obsidian.Obsidian",
+]
+
+CATEGORY_ICON_FALLBACK = "applications-other"
+
+
+def _run(cmd, timeout=120):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except Exception:
+        return ""
+
+
+def _icon_for(candidates):
+    for name in candidates:
+        if name and not QIcon.fromTheme(name).isNull():
+            return name
+    return CATEGORY_ICON_FALLBACK
+
+
+def _clean_desc(elem):
+    if elem is None:
+        return ""
+    parts = [" ".join(p.itertext()).strip() for p in elem.iter("p")]
+    text = "\n\n".join(p for p in parts if p)
+    return text or " ".join(elem.itertext()).strip()
+
+
+class Backend(QObject):
+    readyChanged = pyqtSignal()
+    opOutput = pyqtSignal(str)
+    opFinished = pyqtSignal(bool, str)
+
+    def __init__(self):
+        super().__init__()
+        self._ready = False
+        self._native = {}      # pkgname -> {repo, version, desc}
+        self._installed = {}   # pkgname -> version
+        self._as_by_pkg = {}   # pkgname -> appstream dict
+        self._as_flat = {}     # appid -> appstream dict
+        self._flat_installed = {}  # appid -> {name, version, size}
+        self._op = None
+        t = threading.Thread(target=self._load_all, daemon=True)
+        t.start()
+
+    # ------------------------------------------------------------------
+    @pyqtSlot(result=bool)
+    def ready(self):
+        return self._ready
+
+    def _load_all(self):
+        self._load_pacman()
+        self._load_appstream()
+        self._load_flatpak_installed()
+        self._ready = True
+        QMetaObject.invokeMethod(self, "_emit_ready", Qt.ConnectionType.QueuedConnection)
+
+    @pyqtSlot()
+    def _emit_ready(self):
+        self.readyChanged.emit()
+
+    def _load_pacman(self):
+        out = _run(["pacman", "-Sl"], timeout=60)
+        for line in out.splitlines():
+            parts = line.split(None, 3)
+            if len(parts) < 3:
+                continue
+            repo, name, ver = parts[0], parts[1], parts[2]
+            desc = parts[3] if len(parts) > 3 else ""
+            if name not in self._native:
+                self._native[name] = {"repo": repo, "version": ver, "desc": desc}
+        out = _run(["pacman", "-Q"], timeout=60)
+        for line in out.splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                self._installed[parts[0]] = parts[1]
+
+    def _parse_catalog(self, path, into_pkg=None, into_flat=None):
+        try:
+            fh = gzip.open(path, "rb")
+        except Exception:
+            return
+        try:
+            tree = ET.parse(fh)
+        except Exception:
+            return
+        for comp in tree.getroot().iter("component"):
+            cid = comp.findtext("id") or ""
+            name = comp.findtext("name") or ""
+            summary = comp.findtext("summary") or ""
+            icon_el = comp.find("icon")
+            icon = ""
+            if icon_el is not None and icon_el.get("type") in (None, "stock"):
+                icon = (icon_el.text or "").strip()
+            dev_el = comp.find("developer/name")
+            developer = (dev_el.text or "").strip() if dev_el is not None else ""
+            cats = [c.text for c in comp.findall("categories/category") if c.text]
+            shots = []
+            for img in comp.findall("screenshots/screenshot/image"):
+                if img.text and img.text.startswith("http"):
+                    shots.append(img.text.strip())
+                if len(shots) >= 4:
+                    break
+            data = {
+                "name": name, "summary": summary, "icon": icon,
+                "developer": developer, "categories": cats,
+                "description": _clean_desc(comp.find("description")),
+                "screenshots": shots,
+            }
+            if into_pkg is not None:
+                for pk in comp.findall("pkgname"):
+                    if pk.text:
+                        into_pkg[pk.text.strip()] = data
+            if into_flat is not None and cid and comp.get("type") == "desktop":
+                data["id"] = cid
+                into_flat[cid] = data
+
+    def _load_appstream(self):
+        for path in sorted(glob.glob("/usr/share/swcatalog/*.xml.gz")):
+            self._parse_catalog(path, into_pkg=self._as_by_pkg)
+        home = os.path.expanduser("~")
+        for path in sorted(glob.glob("/var/lib/flatpak/appstream/*.xml.gz") +
+                           glob.glob(os.path.join(home, ".local/share/flatpak/appstream/*.xml.gz"))):
+            self._parse_catalog(path, into_flat=self._as_flat)
+
+    def _load_flatpak_installed(self):
+        out = _run(["flatpak", "list", "--app", "--columns=application,name,version,size"], timeout=60)
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 4:
+                self._flat_installed[parts[0]] = {
+                    "name": parts[1], "version": parts[2], "size": parts[3]}
+
+    # ------------------------------------------------------------------
+    def _native_app(self, pkgname):
+        info = self._native[pkgname]
+        meta = self._as_by_pkg.get(pkgname, {})
+        name = meta.get("name") or pkgname
+        summary = meta.get("summary") or info["desc"]
+        icon = _icon_for([meta.get("icon"), pkgname, "applications-other"])
+        repo_label = "CachyOS" if "cachyos" in info["repo"] else info["repo"].capitalize()
+        return {
+            "source": "arch", "id": pkgname, "name": name, "summary": summary,
+            "icon": icon, "repo": repo_label, "version": info["version"],
+            "installed": pkgname in self._installed,
+        }
+
+    def _flat_app(self, appid):
+        meta = self._as_flat.get(appid, {})
+        inst = self._flat_installed.get(appid)
+        name = (inst or {}).get("name") or meta.get("name") or appid
+        summary = meta.get("summary") or ""
+        icon = _icon_for([meta.get("icon"), appid, "applications-other"])
+        return {
+            "source": "flatpak", "id": appid, "name": name, "summary": summary,
+            "icon": icon, "repo": "Flatpak", "version": (inst or {}).get("version", ""),
+            "installed": inst is not None,
+        }
+
+    # ------------------------------------------------------------------
+    @pyqtSlot(bool, result=str)
+    def exploreData(self, flatpak_on):
+        cats = []
+        for cat_name, _icon, pkgs in CATEGORIES:
+            apps = [self._native_app(p) for p in pkgs if p in self._native]
+            if apps:
+                cats.append({"name": cat_name, "apps": apps})
+        featured = []
+        if flatpak_on:
+            featured = [self._flat_app(a) for a in FLATPAK_FEATURED if a in self._as_flat]
+        return json.dumps({"categories": cats, "featuredFlatpak": featured}, ensure_ascii=False)
+
+    @pyqtSlot(result=str)
+    def categoriesData(self):
+        return json.dumps(
+            [{"name": n, "icon": i} for n, i, _p in CATEGORIES], ensure_ascii=False)
+
+    @pyqtSlot(str, bool, result=str)
+    def categoryApps(self, category, flatpak_on):
+        for cat_name, _icon, pkgs in CATEGORIES:
+            if cat_name == category:
+                return json.dumps([self._native_app(p) for p in pkgs if p in self._native],
+                                  ensure_ascii=False)
+        return "[]"
+
+    @pyqtSlot(str, bool, result=str)
+    def searchApps(self, query, flatpak_on):
+        q = query.strip().lower()
+        results = []
+        if not q:
+            return "[]"
+        hits = []
+        for pkgname, info in self._native.items():
+            meta = self._as_by_pkg.get(pkgname, {})
+            hay = f"{pkgname} {info['desc']} {meta.get('name','')} {meta.get('summary','')}".lower()
+            if q in hay:
+                score = 0 if pkgname.startswith(q) else 1
+                hits.append((score, pkgname))
+        hits.sort()
+        results = [self._native_app(p) for _s, p in hits[:60]]
+        if flatpak_on:
+            fhits = []
+            for appid, meta in self._as_flat.items():
+                hay = f"{appid} {meta.get('name','')} {meta.get('summary','')}".lower()
+                if q in hay:
+                    fhits.append(appid)
+            results += [self._flat_app(a) for a in sorted(fhits)[:30]]
+        return json.dumps(results, ensure_ascii=False)
+
+    @pyqtSlot(bool, result=str)
+    def installedApps(self, flatpak_on):
+        native = []
+        for pkgname, ver in sorted(self._installed.items()):
+            info = self._native.get(pkgname)
+            meta = self._as_by_pkg.get(pkgname, {})
+            native.append({
+                "source": "arch", "id": pkgname,
+                "name": meta.get("name") or pkgname,
+                "summary": meta.get("summary") or (info["desc"] if info else ""),
+                "icon": _icon_for([meta.get("icon"), pkgname, "applications-other"]),
+                "repo": ("CachyOS" if info and "cachyos" in info["repo"]
+                         else (info["repo"].capitalize() if info else "Instalado")),
+                "version": ver, "installed": True,
+            })
+        flat = []
+        if flatpak_on:
+            flat = [self._flat_app(a) for a in sorted(self._flat_installed)]
+        return json.dumps({"native": native, "flatpak": flat}, ensure_ascii=False)
+
+    @pyqtSlot(str, str, result=str)
+    def details(self, source, app_id):
+        if source == "arch":
+            info = self._native.get(app_id, {})
+            meta = self._as_by_pkg.get(app_id, {})
+            si = _run(["pacman", "-Si", app_id], timeout=60)
+            fields = {}
+            for line in si.splitlines():
+                if " : " in line:
+                    k, v = line.split(" : ", 1)
+                    fields[k.strip()] = v.strip()
+            return json.dumps({
+                "source": source, "id": app_id,
+                "name": meta.get("name") or app_id,
+                "summary": meta.get("summary") or info.get("desc", ""),
+                "description": meta.get("description") or info.get("desc", ""),
+                "developer": meta.get("developer", ""),
+                "icon": _icon_for([meta.get("icon"), app_id, "applications-other"]),
+                "repo": fields.get("Repository", info.get("repo", "")),
+                "version": fields.get("Version", info.get("version", "")),
+                "installedVersion": self._installed.get(app_id, ""),
+                "downloadSize": fields.get("Download Size", ""),
+                "installedSize": fields.get("Installed Size", ""),
+                "screenshots": meta.get("screenshots", []),
+                "installed": app_id in self._installed,
+            }, ensure_ascii=False)
+        meta = self._as_flat.get(app_id, {})
+        inst = self._flat_installed.get(app_id)
+        return json.dumps({
+            "source": source, "id": app_id,
+            "name": (inst or {}).get("name") or meta.get("name") or app_id,
+            "summary": meta.get("summary", ""),
+            "description": meta.get("description", ""),
+            "developer": meta.get("developer", ""),
+            "icon": _icon_for([meta.get("icon"), app_id, "applications-other"]),
+            "repo": "Flatpak (Flathub)",
+            "version": (inst or {}).get("version", ""),
+            "installedVersion": (inst or {}).get("version", ""),
+            "downloadSize": "", "installedSize": (inst or {}).get("size", ""),
+            "screenshots": meta.get("screenshots", []),
+            "installed": inst is not None,
+        }, ensure_ascii=False)
+
+    # ------------------------------------------------------------------
+    def _start_op(self, args):
+        if self._op is not None:
+            return
+        self.opOutput.emit(" ".join(args) + "\n")
+        proc = QProcess(self)
+        proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        proc.readyReadStandardOutput.connect(
+            lambda: self.opOutput.emit(bytes(proc.readAllStandardOutput()).decode("utf-8", "replace")))
+        def _done(code, _status):
+            ok = code == 0
+            self._op = None
+            self.opFinished.emit(ok, "Concluído." if ok else f"Falhou (código {code}).")
+        proc.finished.connect(_done)
+        self._op = proc
+        proc.start("pkexec", [HELPER] + args)
+
+    @pyqtSlot(str, str)
+    def installApp(self, source, app_id):
+        if source == "flatpak":
+            self._start_op(["flatpak-install", app_id])
+        else:
+            self._start_op(["install", app_id])
+
+    @pyqtSlot(str, str)
+    def removeApp(self, source, app_id):
+        if source == "flatpak":
+            self._start_op(["flatpak-remove", app_id])
+        else:
+            self._start_op(["remove", app_id])
+
+    @pyqtSlot(bool, result=str)
+    def refreshFlatpak(self, on):
+        """Recarrega a lista de instalados Flatpak quando a chave muda."""
+        self._load_flatpak_installed()
+        return "ok"
+
+
+def main():
+    app = QApplication([])
+    app.setApplicationName("WalOS Store")
+    app.setOrganizationName("WalOS")
+    backend = Backend()
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("backend", backend)
+    engine.load("/usr/share/walos-store/qml/Main.qml")
+    if not engine.rootObjects():
+        raise SystemExit("Falha ao carregar a interface da WalOS Store")
+    raise SystemExit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

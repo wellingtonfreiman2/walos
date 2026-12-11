@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS Store
+Name[pt_BR]=WalOS Store
+GenericName=Loja de aplicativos
+GenericName[pt_BR]=Loja de aplicativos
+Comment=Instale aplicativos dos repositórios Arch/CachyOS e do Flathub
+Comment[pt_BR]=Instale aplicativos dos repositórios Arch/CachyOS e do Flathub
+Exec=/usr/local/bin/walos-store
+Icon=walos-logo
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true

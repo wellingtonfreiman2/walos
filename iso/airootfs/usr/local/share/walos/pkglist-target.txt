@@ -24,6 +24,11 @@ sbsigntools
 mokutil
 shim-signed
 
+## Loja de apps (WalOS Store)
+python-pyqt6
+archlinux-appstream-data
+flatpak
+
 ## Boot / particoes
 plymouth
 grub

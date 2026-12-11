@@ -266,6 +266,14 @@ def _sel_tiles(base: Path) -> None:
         tile.save(base / name, "PNG", optimize=True)
 
 
+def store_assets(menu: Image.Image) -> None:
+    # WalOS Store: logo escura (sidebar clara) e branca (hero do app)
+    base = AIROOTFS / "usr/share/walos-store"
+    base.mkdir(parents=True, exist_ok=True)
+    write_png(square(menu, 512), base / "logo.png")
+    write_png(square(white_on_alpha(menu), 512), base / "logo-white.png")
+
+
 def installer_icon(logo: Image.Image) -> None:
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-installer.png")
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-gaming.png")
@@ -288,6 +296,7 @@ def main() -> None:
     plymouth_theme(logo, wall)
     splash_screen(menu)
     boot_menu_assets(menu, wall)
+    store_assets(menu)
     installer_icon(logo)
 
     # logo no /usr/share/walos (usado por splash/relatorios)

@@ -76,6 +76,13 @@ REQUIRED=(
     iso/airootfs/usr/local/bin/walos-about-info
     iso/airootfs/usr/local/bin/walos-update
     iso/airootfs/usr/share/applications/walos-update.desktop
+    iso/airootfs/usr/local/bin/walos-store
+    iso/airootfs/usr/local/bin/walos-store-helper
+    iso/airootfs/usr/share/walos-store/qml/Main.qml
+    iso/airootfs/usr/share/walos-store/logo.png
+    iso/airootfs/usr/share/walos-store/logo-white.png
+    iso/airootfs/usr/share/applications/walos-store.desktop
+    iso/airootfs/usr/share/polkit-1/actions/org.walos.store.policy
 )
 for f in "${REQUIRED[@]}"; do
     [ -e "$f" ] && pass "$f" || fail "faltando: $f"
@@ -263,6 +270,14 @@ if [ ! -e iso/airootfs/etc/xdg/autostart/walos-live-installer.desktop ]; then
 else
     fail "autostart do instalador presente no live (MOK seria pedida ao entrar)"
 fi
+
+grep -q '^flatpak$' iso/packages.x86_64 \
+    && pass "flatpak nos pacotes (WalOS Store)" \
+    || fail "flatpak ausente em packages.x86_64"
+
+grep -q 'walos-store-helper' iso/airootfs/usr/share/polkit-1/actions/org.walos.store.policy \
+    && pass "acoes polkit da WalOS Store" \
+    || fail "politica polkit da WalOS Store ausente"
 
 # --------------------------------------------------------------------------
 section "shellcheck"
