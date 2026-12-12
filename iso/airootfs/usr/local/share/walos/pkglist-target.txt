@@ -72,3 +72,12 @@ fastfetch
 firefox
 gamemode
 lib32-gamemode
+
+## Captura de tela KDE + codecs (ja no live via unpackfs; garante no alvo)
+spectacle
+ffmpeg
+gst-libav
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-plugins-ugly

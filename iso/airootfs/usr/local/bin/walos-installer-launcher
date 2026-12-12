@@ -49,14 +49,45 @@ Clique em Cancelar para definir depois, durante a instalacao.' \
 ask_mok || true
 
 # --------------------------------------------------------------------------
-# Executa o Calamares (root, preservando o ambiente grafico e a senha MOK)
+# Executa o Calamares como root, direto na sessao grafica.
+# NAO usar wrapper de konsole nem sudo -E: a opcao de esconder a
+# barra de menus nao existe mais no Konsole KF6 e sudo -E sem SETENV perdia o display — o
+# instalador morria logo apos a senha MOK sem abrir nada (bug).
+# Passamos as variaveis graficas explicitamente via sudo env e, se
+# o Calamares falhar, mostramos o log em vez de sumir em silencio.
 # --------------------------------------------------------------------------
-if [ "$(id -u)" -eq 0 ]; then
-    exec calamares
-fi
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/walos-installer.log"
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 
+run_calamares() {
+    local -a envs=()
+    [ -n "${DISPLAY:-}" ] && envs+=("DISPLAY=$DISPLAY")
+    [ -n "${WAYLAND_DISPLAY:-}" ] && envs+=("WAYLAND_DISPLAY=$WAYLAND_DISPLAY")
+    [ -n "${XDG_RUNTIME_DIR:-}" ] && envs+=("XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR")
+    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && envs+=("DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS")
+    [ -n "${XAUTHORITY:-}" ] && envs+=("XAUTHORITY=$XAUTHORITY")
+    if [ -n "${WALOS_MOK_PASSWORD:-}" ]; then
+        envs+=("WALOS_MOK_PASSWORD=$WALOS_MOK_PASSWORD")
+    fi
+    if [ "$(id -u)" -eq 0 ]; then
+        env "${envs[@]}" calamares
+    else
+        sudo env "${envs[@]}" calamares
+    fi
+}
+
+rc=0
+run_calamares >"$LOG" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && exit 0
+# Falhou ao abrir/rodar: mostra o fim do log em vez de nao acontecer nada.
+tail_log="$(tail -n 15 "$LOG" 2>/dev/null | tr '\n' '\f')"
+if command -v kdialog >/dev/null 2>&1; then
+    kdialog --title "WalOS - Instalador" --error "O instalador nao conseguiu abrir (codigo $rc).
+
+Ultimas linhas do log ($LOG):
+$tail_log" 2>/dev/null || true
+fi
 if command -v konsole >/dev/null 2>&1; then
-    exec konsole --hide-menubar -e sudo -E calamares
+    konsole -e sh -c "printf 'Falha ao abrir o instalador (codigo $rc). Log completo:\n\n'; cat '$LOG'; printf '\nAperte Enter para fechar...'; read -r _" >/dev/null 2>&1 &
 fi
-
-exec sudo -E calamares
+exit "$rc"

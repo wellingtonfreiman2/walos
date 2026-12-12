@@ -27,6 +27,7 @@ MENU_SRC = SRC / "logo-menu.png"     # logo do menu do KDE (fundo branco)
 ABOUT_SRC = SRC / "logo-about.jpg"   # logo grande do Sobre o sistema (fundo branco)
 WALL_SRC = SRC / "wallpaper.jpg"     # papel de parede (desktop/SDDM/LnF)
 GRUB_SRC = SRC / "grub-background.jpg"  # fundo dedicado do menu de boot (GRUB/Syslinux)
+STORE_ICON_SRC = SRC / "store-icon.png"  # icone do app WalOS Store (sacola azul)
 
 SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512]
 
@@ -313,6 +314,42 @@ def store_assets(menu: Image.Image) -> None:
     write_png(square(white_on_alpha(menu), 512), base / "logo-white.png")
 
 
+def store_icon() -> None:
+    """Icone do WalOS Store: recorta a sacola azul do fundo cinza da
+    arte (store-icon.png), aplica mascara de cantos arredondados e
+    gera os tamanhos do tema hicolor (o .desktop usa Icon=walos-store;
+    painel/menu/janela pegam dai)."""
+    from PIL import ImageDraw
+
+    src = Image.open(STORE_ICON_SRC).convert("RGB")
+    w, h = src.size
+    px = src.load()
+    minx, miny, maxx, maxy = w, h, 0, 0
+    for y in range(0, h, 3):
+        for x in range(0, w, 3):
+            r, g, b = px[x, y]
+            if b > r + 18 and b > g + 6 and b > 60:
+                minx, miny = min(minx, x), min(miny, y)
+                maxx, maxy = max(maxx, x), max(maxy, y)
+    if maxx <= minx or maxy <= miny:
+        raise SystemExit("store-icon.png: sacola azul nao encontrada")
+    side = int(max(maxx - minx, maxy - miny) * 1.04) + 1
+    cx, cy = (minx + maxx) // 2, (miny + maxy) // 2
+    x0, y0 = max(0, cx - side // 2), max(0, cy - side // 2)
+    crop = Image.new("RGB", (side, side), (192, 192, 192))
+    crop.paste(src.crop((x0, y0, x0 + side, y0 + side)), (0, 0))
+    icon = crop.resize((512, 512), Image.LANCZOS).convert("RGBA")
+    mask = Image.new("L", (512, 512), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 511, 511], radius=96, fill=255)
+    icon.putalpha(mask)
+    for size in (512, 256, 128, 64, 48, 32):
+        out = AIROOTFS / f"usr/share/icons/hicolor/{size}x{size}/apps"
+        out.mkdir(parents=True, exist_ok=True)
+        write_png(icon.resize((size, size), Image.LANCZOS), out / "walos-store.png")
+    write_png(icon.resize((256, 256), Image.LANCZOS),
+              AIROOTFS / "usr/share/pixmaps/walos-store.png")
+
+
 def installer_icon(logo: Image.Image) -> None:
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-installer.png")
     write_png(square(logo, 128), AIROOTFS / "usr/share/pixmaps/walos-gaming.png")
@@ -338,6 +375,7 @@ def main() -> None:
     about_logo()
     boot_menu_assets(menu, grub_wall)
     store_assets(menu)
+    store_icon()
     installer_icon(logo)
 
     # logo no /usr/share/walos (usado por splash/relatorios)

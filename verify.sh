@@ -81,6 +81,9 @@ REQUIRED=(
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/images/logo.png
     assets/src/logo-menu.png
+    assets/src/store-icon.png
+    iso/airootfs/usr/share/icons/hicolor/512x512/apps/walos-store.png
+    iso/airootfs/etc/skel/.bashrc
     iso/airootfs/etc/xdg/kcm-about-distrorc
     iso/airootfs/usr/local/bin/walos-about-info
     iso/airootfs/usr/share/walos/about-logo.png
@@ -306,6 +309,35 @@ grep -qx 'gamemode' iso/packages.x86_64 \
 [ -f iso/airootfs/etc/skel/.config/autostart/walos-store.desktop ] \
     && pass "loja com autostart padrao para usuarios novos" \
     || fail "autostart da loja ausente no skel"
+
+! grep -q 'hide-menubar' iso/airootfs/usr/local/bin/walos-installer-launcher \
+    && grep -q 'sudo env' iso/airootfs/usr/local/bin/walos-installer-launcher \
+    && grep -q 'libkpmcore.so.13' iso/airootfs/root/customize_airootfs.sh \
+    && pass "instalador abre direto via sudo env + compat kpmcore" \
+    || fail "instalador: wrapper antigo ou sem compat kpmcore"
+
+grep -q 'fastfetch' iso/airootfs/etc/skel/.bashrc \
+    && grep -q 'slideshow:' iso/airootfs/etc/calamares/branding/walos/branding.desc \
+    && grep -qx 'cachyos-settings' iso/packages.x86_64 \
+    && grep -q 'pci-latency.service' iso/airootfs/usr/local/bin/walos-finalize \
+    && pass "branding com slideshow; cachyos-settings no live + pci-latency" \
+    || fail "branding sem slideshow ou live sem cachyos-settings"
+
+grep -qx 'spectacle' iso/packages.x86_64 \
+    && grep -qx 'gst-plugins-good' iso/packages.x86_64 \
+    && grep -qx 'ffmpeg' iso/airootfs/usr/local/share/walos/pkglist-target.txt \
+    && pass "terminal com fastfetch, Spectacle e codecs instalados" \
+    || fail "fastfetch/Spectacle/codecs ausentes"
+
+grep -q 'Icon=walos-store' iso/airootfs/usr/share/applications/walos-store.desktop \
+    && [ -f iso/airootfs/usr/share/icons/hicolor/512x512/apps/walos-store.png ] \
+    && pass "icone novo da Loja no .desktop e no tema hicolor" \
+    || fail "icone da Loja nao aplicado"
+
+grep -q 'text: "AppImages"' iso/airootfs/usr/share/walos-store/qml/Main.qml \
+    && grep -q 'stack.currentIndex = 5' iso/airootfs/usr/share/walos-store/qml/Main.qml \
+    && pass "Loja com secao AppImages propria (instalar/remover)" \
+    || fail "secao AppImages ausente na Loja"
 
 grep -q 'QLocalServer' iso/airootfs/usr/local/bin/walos-store \
     && ! grep -q 'nohup /usr/local/bin/walos-store' iso/airootfs/usr/local/bin/walos-first-login \

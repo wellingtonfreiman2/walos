@@ -195,6 +195,15 @@ ApplicationWindow {
                         stack.currentIndex = 3;
                     }
                 }
+                ItemDelegate {
+                    Layout.fillWidth: true
+                    text: "AppImages"
+                    highlighted: stack.currentIndex === 5
+                    onClicked: {
+                        window.refreshInstalled();
+                        stack.currentIndex = 5;
+                    }
+                }
 
                 Label {
                     Layout.topMargin: 16
@@ -502,36 +511,6 @@ ApplicationWindow {
                             }
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 16
-
-                            RowLayout {
-                                Layout.leftMargin: 16
-                                Layout.rightMargin: 16
-                                Layout.fillWidth: true
-                                Label {
-                                    font.bold: true
-                                    font.pixelSize: 20
-                                    text: "Apps AppImage"
-                                }
-                                Item { Layout.fillWidth: true }
-                                Button {
-                                    text: "Instalar AppImage..."
-                                    onClicked: appImageDialog.open()
-                                }
-                            }
-                            Repeater {
-                                model: window.installedAppImage
-                                delegate: installedDelegate
-                            }
-                            Label {
-                                Layout.alignment: Qt.AlignHCenter
-                                visible: window.installedAppImage.length === 0
-                                text: "Nenhum AppImage instalado — use “Instalar AppImage...” para adicionar um arquivo .AppImage"
-                                opacity: 0.7
-                            }
-                        }
                     }
                 }
 
@@ -673,6 +652,51 @@ ApplicationWindow {
                             Label { text: window.detail.developer || "-"; visible: window.detail.developer !== "" }
                         }
 
+                        Item { Layout.preferredHeight: 18 }
+                    }
+                }
+
+                // ---------- Página AppImages ----------
+                ScrollView {
+                    contentWidth: availableWidth
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 16
+
+                        RowLayout {
+                            Layout.leftMargin: 16
+                            Layout.topMargin: 16
+                            Layout.rightMargin: 16
+                            Layout.fillWidth: true
+                            Label {
+                                font.bold: true
+                                font.pixelSize: 20
+                                text: "AppImages"
+                            }
+                            Item { Layout.fillWidth: true }
+                            Button {
+                                text: "Instalar AppImage..."
+                                onClicked: appImageDialog.open()
+                            }
+                        }
+                        Label {
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            opacity: 0.8
+                            text: "Instale aplicativos portáteis de um único arquivo .AppImage: ele é copiado para ~/Applications, ganha ícone e entrada no menu KDE. Para remover, use o botão Remover — ele apaga o arquivo e a entrada do menu."
+                        }
+                        Repeater {
+                            model: window.installedAppImage
+                            delegate: installedDelegate
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: window.installedAppImage.length === 0
+                            text: "Nenhum AppImage instalado — use “Instalar AppImage...” para adicionar um arquivo .AppImage"
+                            opacity: 0.7
+                        }
                         Item { Layout.preferredHeight: 18 }
                     }
                 }

@@ -35,5 +35,7 @@ style:
     SidebarTextCurrent: "#10243d"
     SidebarBackgroundCurrent: "#8ec5ff"
 
-# Sem slideshow: a instalacao offline e rapida e o Calamares mostra o
-# progresso normalmente.
+# Slideshow durante a copia dos arquivos: obrigatorio no
+# cachyos-calamares atual (sem a chave ele fecha com
+# "key not found: slideshow"). Uma imagem so ja basta.
+slideshow: [ "welcome.png" ]

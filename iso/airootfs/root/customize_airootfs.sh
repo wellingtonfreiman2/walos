@@ -54,7 +54,7 @@ hwclock --systohc >/dev/null 2>&1 || true
 # --------------------------------------------------------------------------
 log "Habilitando servicos..."
 for unit in NetworkManager.service sddm.service bluetooth.service \
-            systemd-timesyncd.service fstrim.timer; do
+            systemd-timesyncd.service fstrim.timer pci-latency.service; do
     systemctl enable "$unit" >/dev/null 2>&1 || true
 done
 systemctl set-default graphical.target >/dev/null 2>&1 || true
@@ -153,6 +153,20 @@ if command -v flatpak >/dev/null 2>&1; then
     flatpak remote-add --if-not-exists --system flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
     flatpak update --appstream >/dev/null 2>&1 || true
+fi
+
+# --------------------------------------------------------------------------
+# 8b. Compatibilidade Calamares x kpmcore (skew de repos rolling):
+# o cachyos-calamares atual linka libkpmcore.so.13 (modulo de
+# particao), mas o kpmcore do Arch extra ja bumpou para .so.14 —
+# sem o symlink o instalador morre na carga das bibliotecas logo
+# apos a senha MOK ("error while loading shared libraries").
+# Remover quando o cachyos-calamares for reconstruido contra a
+# .so.14 (conferir com ldd usr/lib/calamares/modules/partition/*.so).
+# --------------------------------------------------------------------------
+log "Compatibilidade kpmcore para o Calamares (.so.13 -> .so.14)..."
+if [ -e /usr/lib/libkpmcore.so.14 ] && [ ! -e /usr/lib/libkpmcore.so.13 ]; then
+    ln -sf libkpmcore.so.14 /usr/lib/libkpmcore.so.13
 fi
 
 # --------------------------------------------------------------------------

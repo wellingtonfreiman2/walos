@@ -26,6 +26,7 @@ less
 man-db
 pacman-contrib
 reflector
+cachyos-settings
 rsync
 unzip
 zip
@@ -104,6 +105,7 @@ kde-gtk-config
 kde-cli-tools
 kwallet-pam
 kwalletmanager
+spectacle
 polkit-kde-agent
 xdg-desktop-portal
 xdg-desktop-portal-kde
@@ -134,6 +136,14 @@ ark
 vlc
 vlc-plugins-all
 firefox
+
+## Codecs (audio/video em qualquer aplicativo, como no CachyOS)
+ffmpeg
+gst-libav
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-plugins-ugly
 
 ## Jogos (GameMode ja instalado de base, 64 e 32 bits)
 gamemode
