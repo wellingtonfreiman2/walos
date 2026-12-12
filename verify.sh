@@ -70,6 +70,7 @@ REQUIRED=(
     iso/airootfs/usr/local/bin/walos-cleanup
     iso/airootfs/usr/local/bin/walos-gaming-setup
     iso/airootfs/root/customize_airootfs.sh
+    iso/airootfs/root/kpmcore-26.08.3-1-x86_64.pkg.tar.zst
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/metadata.json
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
     iso/airootfs/usr/share/wallpapers/WalOS/metadata.json

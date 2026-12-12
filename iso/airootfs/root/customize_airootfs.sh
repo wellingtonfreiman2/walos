@@ -157,17 +157,39 @@ fi
 
 # --------------------------------------------------------------------------
 # 8b. Compatibilidade Calamares x kpmcore (skew de repos rolling):
-# o cachyos-calamares atual linka libkpmcore.so.13 (modulo de
-# particao), mas o kpmcore do Arch extra ja bumpou para .so.14 —
-# sem o symlink o instalador morre na carga das bibliotecas logo
-# apos a senha MOK ("error while loading shared libraries").
-# Remover quando o cachyos-calamares for reconstruido contra a
-# .so.14 (conferir com ldd usr/lib/calamares/modules/partition/*.so).
+# o cachyos-calamares linka libkpmcore.so.13 (modulo de particao),
+# mas o kpmcore do Arch ja bumpou para .so.14 (26.11+). Simplesmente
+# linkar .13 -> .so.14 FAZ o Calamares dar segfault ao enumerar
+# discos reais (ABI mudou) — testado no hardware. Correto: pinar o
+# kpmcore 26.08.3-1 (ultimo com a .so.13, deps KF6 compativeis) do
+# arquivo do Arch. Remover o pin quando o cachyos-calamares for
+# reconstruido contra a .so.14 (conferir o NEEDED do modulo de
+# particao com readelf). Fallback: symlink (abre, mas pode crashar).
 # --------------------------------------------------------------------------
-log "Compatibilidade kpmcore para o Calamares (.so.13 -> .so.14)..."
-if [ -e /usr/lib/libkpmcore.so.14 ] && [ ! -e /usr/lib/libkpmcore.so.13 ]; then
-    ln -sf libkpmcore.so.14 /usr/lib/libkpmcore.so.13
+log "Pinando kpmcore compativel com o Calamares (26.08.3, .so.13)..."
+# Pacote versionado no repo (airootfs/root) e libs extraidas com tar:
+# o chroot do mkarchiso nao tem rede confiavel (curl falha) e o
+# pacman -U aborta no check de espaco ("could not determine root
+# mount point") — extrair as libs do pacote e trocar no lugar.
+# O db do pacman continua marcando 26.12.0-1; um pacman -Syu futuro
+# repomoe 26.12, o que e ok fora do live (Calamares so roda nele).
+KPMCORE_PKG="kpmcore-26.08.3-1-x86_64.pkg.tar.zst"
+KPM_TMP="$(mktemp -d)"
+if [ -f "/root/$KPMCORE_PKG" ] \
+   && tar -I zstd -xf "/root/$KPMCORE_PKG" -C "$KPM_TMP" >/dev/null 2>&1 \
+   && [ -e "$KPM_TMP/usr/lib/libkpmcore.so.13" ]; then
+    # Pacote inteiro por cima (libs + helper kpmcore_externalcommand
+    # + plugins de backend): copiar so as libs deixa helper/plugins
+    # da .so.14 orfaos e o backend nao inicializa ("Failed to
+    # initialize KPMcore backend", abort).
+    cp -a "$KPM_TMP"/usr/. /usr/
+    rm -f /usr/lib/libkpmcore.so.14 /usr/lib/libkpmcore.so.26.12.0
+    log "kpmcore pinado OK (libkpmcore.so.13 real)."
+else
+    log "AVISO: nao consegui pinar o kpmcore; usando symlink .so.13 -> .so.14 (fallback)."
+    [ -e /usr/lib/libkpmcore.so.14 ] && ln -sf libkpmcore.so.14 /usr/lib/libkpmcore.so.13 || true
 fi
+rm -rf "$KPM_TMP" "/root/$KPMCORE_PKG"
 
 # --------------------------------------------------------------------------
 # 9. Plymouth (tela de boot)
