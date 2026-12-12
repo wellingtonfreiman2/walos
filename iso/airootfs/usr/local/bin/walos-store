@@ -24,7 +24,11 @@ import subprocess
 import threading
 import xml.etree.ElementTree as ET
 
-from PyQt6.QtCore import QObject, QMetaObject, Qt, QProcess, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import (
+    QObject, QMetaObject, Qt, QProcess,
+    pyqtSignal, pyqtSlot,
+)
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
@@ -815,8 +819,41 @@ def main():
     app = QApplication([])
     app.setApplicationName("WalOS Store")
     app.setOrganizationName("WalOS")
-    backend = Backend()
+    # Nome do .desktop: o painel funde o icone fixado com a janela
+    # aberta (senao aparecem dois icones da Loja na barra).
+    app.setDesktopFileName("walos-store.desktop")
+    # Instancia unica: autostart + qualquer outro atalho nao podem
+    # abrir duas janelas (bug: autostart do skel + nohup do
+    # walos-first-login abriam a Loja duas vezes no primeiro login).
+    server_name = f"walos-store-{os.getuid()}"
+    probe = QLocalSocket()
+    probe.connectToServer(server_name)
+    if probe.waitForConnected(250):
+        probe.write(b"activate\n")
+        probe.flush()
+        probe.waitForBytesWritten(250)
+        return  # instancia ja aberta: foca nela e sai
+    server = QLocalServer(app)
+    server.listen(server_name) or QLocalServer.removeServer(server_name)
+    if not server.isListening():
+        server.listen(server_name)
     engine = QQmlApplicationEngine()
+
+    def _activate():
+        roots = engine.rootObjects()
+        if roots:
+            win = roots[0]
+            win.show()
+            win.raise_()
+            win.activateWindow()
+
+    def _on_connection():
+        sock = server.nextPendingConnection()
+        if sock is not None:
+            sock.readyRead.connect(_activate)
+
+    server.newConnection.connect(_on_connection)
+    backend = Backend()
     engine.rootContext().setContextProperty("backend", backend)
     engine.load("/usr/share/walos-store/qml/Main.qml")
     if not engine.rootObjects():

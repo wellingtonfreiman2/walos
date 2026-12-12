@@ -30,7 +30,13 @@ if (kickoff) {
 }
 
 panel.addWidget("org.kde.plasma.pager")
-panel.addWidget("org.kde.plasma.icontasks")
+var tasks = panel.addWidget("org.kde.plasma.icontasks")
+if (tasks) {
+    // Lancadores fixados: Loja no lugar do Discover (removido do
+    // sistema, icone morto), depois Dolphin, Konsole e Firefox.
+    tasks.currentConfigGroup = ["General"]
+    tasks.writeConfig("launchers", "applications:walos-store.desktop,applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:firefox.desktop")
+}
 panel.addWidget("org.kde.plasma.marginsseparator")
 panel.addWidget("org.kde.plasma.systemtray")
 panel.addWidget("org.kde.plasma.digitalclock")

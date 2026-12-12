@@ -88,6 +88,8 @@ REQUIRED=(
     iso/airootfs/usr/local/bin/walos-update
     iso/airootfs/usr/share/applications/walos-update.desktop
     iso/airootfs/usr/local/bin/walos-store
+    iso/airootfs/usr/local/bin/walos-welcome
+    iso/airootfs/etc/xdg/autostart/walos-welcome.desktop
     iso/airootfs/usr/local/bin/walos-store-helper
     iso/airootfs/usr/share/walos-store/qml/Main.qml
     iso/airootfs/usr/share/walos-store/logo.png
@@ -304,6 +306,22 @@ grep -qx 'gamemode' iso/packages.x86_64 \
 [ -f iso/airootfs/etc/skel/.config/autostart/walos-store.desktop ] \
     && pass "loja com autostart padrao para usuarios novos" \
     || fail "autostart da loja ausente no skel"
+
+grep -q 'QLocalServer' iso/airootfs/usr/local/bin/walos-store \
+    && ! grep -q 'nohup /usr/local/bin/walos-store' iso/airootfs/usr/local/bin/walos-first-login \
+    && pass "Loja instancia unica e sem dupla abertura no login" \
+    || fail "Loja ainda pode abrir duas vezes no login"
+
+grep -q 'walos-store.desktop' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
+    && ! grep -q 'org.kde.discover' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js \
+    && pass "painel com Loja fixada no lugar do Discover" \
+    || fail "painel sem a Loja fixada ou com Discover morto"
+
+grep -q '/etc/walos/live-media' iso/airootfs/usr/local/bin/walos-welcome \
+    && grep -q 'walos-welcome..="0:0:755"' iso/profiledef.sh \
+    && grep -q 'walos-welcome.desktop' iso/airootfs/usr/local/bin/walos-finalize \
+    && pass "janela de boas-vindas so no live (instalar agora/testar)" \
+    || fail "janela de boas-vindas ausente ou sem guarda de live"
 
 grep -q 'setAutostart' iso/airootfs/usr/local/bin/walos-store \
     && grep -q 'Iniciar com o sistema' iso/airootfs/usr/share/walos-store/qml/Main.qml \

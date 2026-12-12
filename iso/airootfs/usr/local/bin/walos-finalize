@@ -107,6 +107,7 @@ rm -rf /home/walos
 rm -f /etc/sudoers.d/10-walos-live
 rm -f /etc/sddm.conf.d/20-walos-live.conf
 rm -f /etc/xdg/autostart/walos-live-installer.desktop
+rm -f /etc/xdg/autostart/walos-welcome.desktop
 rm -f /etc/walos/live-media
 rm -f /usr/share/applications/walos-installer.desktop
 rm -f /home/*/Desktop/walos-installer.desktop

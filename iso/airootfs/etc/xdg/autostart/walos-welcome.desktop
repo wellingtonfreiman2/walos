@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WalOS - Boas-vindas
+Comment=Janela de boas-vindas do Live CD (instalar agora ou testar)
+Exec=/usr/local/bin/walos-welcome
+Icon=walos-logo
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;
+X-KDE-autostart-after=panel

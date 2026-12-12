@@ -165,10 +165,12 @@ Ou use o **Ventoy**, **balenaEtcher** ou **GNOME Disks**. O ISO é híbrido
 
 1. Entre na UEFI e **desligue o Secure Boot** (a mídia live não é assinada).
 2. Dê boot pelo pendrive e escolha **WalOS Live (instalador)**.
-3. O SDDM faz autologin no usuário `walos` direto na área de trabalho
-   (o instalador **não** abre sozinho nem pede senha ao entrar). Para
-   instalar, clique no ícone **Instalar o WalOS** — a senha MOK é pedida
-   nesse momento, antes de o Calamares abrir.
+3. O SDDM faz autologin no usuário `walos` direto na área de trabalho,
+   com a **janela de boas-vindas** do live (botões **Instalar o WalOS
+   agora** e **Testar o Live CD**; o instalador em si **não** abre
+   sozinho nem pede senha ao entrar). Para instalar, use o botão da
+   janela ou clique no ícone **Instalar o WalOS** — a senha MOK é
+   pedida nesse momento, antes de o Calamares abrir.
 4. Escolha idioma (pt_BR), teclado ABNT2, disco e usuário.
 5. Quando solicitado, **defina a senha MOK** (mínimo 6 caracteres). Ela será
    pedida uma única vez no próximo boot, na tela azul do MokManager.

@@ -13,6 +13,7 @@ rm -rf /etc/calamares
 rm -f /usr/local/bin/walos-installer-launcher
 rm -f /usr/share/applications/walos-installer.desktop
 rm -f /etc/xdg/autostart/walos-live-installer.desktop
+rm -f /etc/xdg/autostart/walos-welcome.desktop
 rm -f /etc/walos/live-media
 
 # Usuario live, autologin e sudo sem senha

@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""
+WalOS - janela de boas-vindas da midia live.
+
+Aparece uma vez por sessao apenas no Live CD (guarda /etc/walos/
+live-media, removido no sistema instalado) com duas opcoes:
+"Instalar o WalOS agora" (abre o instalador via
+walos-installer-launcher, que pede a senha MOK) ou
+"Testar o Live CD" (fecha e segue para a area de trabalho).
+Autostart global em /etc/xdg/autostart/walos-welcome.desktop
+(removido do alvo pelo walos-finalize/walos-cleanup).
+"""
+
+import os
+import subprocess
+import sys
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QPixmap
+from PyQt6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+LOGO = "/usr/share/walos-store/logo-white.png"
+INSTALLER = "/usr/local/bin/walos-installer-launcher"
+
+
+def _is_live() -> bool:
+    return os.path.exists("/etc/walos/live-media") or os.path.isdir("/run/archiso")
+
+
+def _lock() -> bool:
+    """Instancia unica por sessao (trava em XDG_RUNTIME_DIR)."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+    path = os.path.join(runtime, "walos-welcome.lock")
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    return True
+
+
+def main() -> int:
+    if not _is_live() or not _lock():
+        return 0
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("WalOS")
+    app.setOrganizationName("WalOS")
+
+    dlg = QDialog()
+    dlg.setWindowTitle("Bem-vindo ao WalOS")
+    dlg.setFixedSize(540, 400)
+    dlg.setStyleSheet(
+        "QDialog { background: #10171f; color: #eff0f1; }"
+        "QLabel { color: #eff0f1; }"
+        "QPushButton { border-radius: 6px; padding: 12px 18px; font-size: 14px; }"
+        "QPushButton#install { background: #184e8c; color: white; border: none; }"
+        "QPushButton#install:hover { background: #1f63b3; }"
+        "QPushButton#test { background: #2c3947; color: #eff0f1; border: 1px solid #46586c; }"
+        "QPushButton#test:hover { background: #37475a; }"
+    )
+
+    layout = QVBoxLayout(dlg)
+    layout.setContentsMargins(32, 28, 32, 28)
+    layout.setSpacing(14)
+
+    logo = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
+    pix = QPixmap(LOGO)
+    if not pix.isNull():
+        logo.setPixmap(pix.scaled(120, 120, Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation))
+    layout.addWidget(logo)
+
+    title = QLabel("Bem-vindo ao WalOS", alignment=Qt.AlignmentFlag.AlignCenter)
+    title.setStyleSheet("font-size: 24px; font-weight: bold;")
+    layout.addWidget(title)
+
+    text = QLabel(
+        "Obrigado por testar o WalOS!\n\n"
+        "Você pode instalar o sistema agora — com a senha do Secure Boot "
+        "pedida em seguida — ou apenas testar o Live CD.\n"
+        "Nada é alterado no seu disco enquanto você só estiver testando.",
+        alignment=Qt.AlignmentFlag.AlignCenter,
+        wordWrap=True,
+    )
+    text.setStyleSheet("color: #c3cedb; font-size: 14px;")
+    layout.addWidget(text)
+    layout.addStretch(1)
+
+    buttons = QHBoxLayout()
+    buttons.setSpacing(12)
+    btn_test = QPushButton("Testar o Live CD")
+    btn_test.setObjectName("test")
+    btn_install = QPushButton("Instalar o WalOS agora")
+    btn_install.setObjectName("install")
+    btn_install.setDefault(True)
+    buttons.addWidget(btn_test)
+    buttons.addWidget(btn_install)
+    layout.addLayout(buttons)
+
+    def _install() -> None:
+        timer.stop()
+        subprocess.Popen([INSTALLER], start_new_session=True)
+        dlg.close()
+
+    def _test() -> None:
+        timer.stop()
+        # A Loja (autostart) pode ter ficado minimizada atras do
+        # boas-vindas; chamá-la de novo ativa a janela existente
+        # (instancia unica no walos-store) em vez de abrir outra.
+        subprocess.Popen(["/usr/local/bin/walos-store"], start_new_session=True)
+        dlg.close()
+
+    btn_install.clicked.connect(_install)
+    btn_test.clicked.connect(_test)  # testar = fechar e usar o live
+    # Boas-vindas visivel por cima da Loja (autostart maximizada):
+    # a ordem de abertura das duas janelas varia (corrida de
+    # autostart) e o KWin ignora raise_ de janela sem foco, entao
+    # um timer reativa o dialogo a cada 700ms por ate 180s —
+    # qualquer janela mapeada depois volta para tras dele; a Loja
+    # minimizada e restaurada pelo _test ao fechar. O timer para
+    # no clique (_install/_test) ou apos 180s (dialogo segue aberto
+    # normalmente, so perde a reativacao automatica).
+    dlg.setWindowFlags(dlg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+    dlg.show()
+    dlg.raise_()
+    dlg.activateWindow()
+
+    def _reactivate() -> None:
+        dlg.raise_()
+        dlg.activateWindow()
+
+    timer = QTimer(dlg)
+    timer.timeout.connect(_reactivate)
+    timer.start(700)
+    QTimer.singleShot(180000, timer.stop)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -47,4 +47,5 @@ file_permissions=(
   # precisam de execucao (grub-mkconfig ignora script sem +x)
   ["/etc/grub.d/99-walos-fonts"]="0:0:755"
   ["/usr/local/bin/walos-appimage-install"]="0:0:755"
+  ["/usr/local/bin/walos-welcome"]="0:0:755"
 )

@@ -52,7 +52,10 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 OnlyShowIn=KDE;
 EOF
-    nohup /usr/local/bin/walos-store >/dev/null 2>&1 &
+    # Nao lancar a Loja aqui: o autostart do skel ja a abre na
+    # sessao (lancar de novo abria duas janelas no primeiro login;
+    # a Loja tambem e instancia unica). Se o arquivo nao existia
+    # no skel, ele passa a valer a partir do proximo login.
 fi
 
 mkdir -p "$(dirname "$MARK")"
