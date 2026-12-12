@@ -156,12 +156,17 @@ if command -v flatpak >/dev/null 2>&1; then
 fi
 
 # --------------------------------------------------------------------------
-# 9. Plymouth (tela de boot com papel de parede WalOS)
+# 9. Plymouth (tela de boot)
 # --------------------------------------------------------------------------
-# Define o tema padrao e regenera o initramfs do live para embutir o tema
-# (o mkinitcpio do pacstrap roda antes deste ajuste). No sistema instalado,
-# walos-finalize roda mkinitcpio -P com a mesma config/tema.
-log "Configurando tema de boot Plymouth (walos)..."
+# Tema padrao "walos" em two-step (engine C padrao do Plymouth,
+# mesma do "spinner": fundo solido + watermark, sem interpretador
+# script nem PNG 1920x1080 em tela cheia no initramfs). O antigo
+# tema script travava no fim do boot — a barra parava e o desktop
+# nao abria (handover Plymouth -> SDDM/Plasma).
+# Regenera o initramfs do live para embutir o tema (o mkinitcpio do
+# pacstrap roda antes deste ajuste). No sistema instalado,
+# walos-finalize define o mesmo tema e roda mkinitcpio -P.
+log "Configurando tema de boot Plymouth (walos two-step)..."
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme walos || true
 fi

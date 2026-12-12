@@ -1,9 +1,34 @@
 [Plymouth Theme]
 Name=WalOS
-Description=Papel de parede WalOS na tela de boot (baseado no tema script do Plymouth)
-ModuleName=script
+Description=Tela de boot WalOS (two-step padrao do Plymouth, base spinner, sem script)
+ModuleName=two-step
 
-[script]
+[two-step]
+Font=DejaVu Sans 12
+TitleFont=DejaVu Sans 20
+MonospaceFont=DejaVu Sans Mono 12
 ImageDir=/usr/share/plymouth/themes/walos
-ScriptFile=/usr/share/plymouth/themes/walos/walos.script
-ConsoleLogBackgroundColor=0x00000000
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.382
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.382
+HorizontalAlignment=.5
+VerticalAlignment=.7
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.92
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x10171f
+BackgroundEndColor=0x10171f
+ProgressBarBackgroundColor=0x2c3947
+ProgressBarForegroundColor=0xffffff
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false

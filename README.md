@@ -32,7 +32,7 @@ WalOS, suporte a **Secure Boot com senha MOK pedida durante a instalação** e u
   - GRUB e kernels assinados automaticamente;
   - senha MOK pedida durante a instalação;
   - hook do pacman reassina kernel/GRUB após atualizações.
-- **Tela de boot (Plymouth)** com o papel de parede WalOS em tela cheia e barra de progresso (com diálogo de senha para discos LUKS), **menus de boot com logo e fundo** (Syslinux na BIOS e GRUB na UEFI, mesmo tema no GRUB do sistema instalado) e **splash “Bem-Vindo”** ao logar, com logo do sistema e barra de progresso até a sessão abrir.
+- **Tela de boot (Plymouth)** no tema **WalOS two-step** (engine C padrão do Plymouth, mesma do “spinner”: fundo sólido escuro, spinner e watermark WalOS — o antigo tema script com PNG em tela cheia travava a barra no fim do boot e não entregava ao desktop) e **splash padrão do KDE (Breeze)** ao logar (o splash customizado “Bem-Vindo” travava a barra pós-login; segue disponível em Configurações). **Menus de boot com logo e fundo dedicado** (Syslinux na BIOS e GRUB na UEFI, mesmo tema no GRUB do sistema instalado), com fontes DejaVu do próprio tema e seletor dimensionado para não invadir os itens.
 - **Tema de ícones Breeze Chameleon Light** (padrão): ícones baseados no Breeze cujas **pastas mudam de cor com o esquema de cores do Plasma** (o “camaleão”), com os símbolos nas pastas; **sem `start-here` próprio** — herdando do `WalOS-Breeze` para o botão do menu continuar com a **logo do WalOS**. `WalOS-Breeze` (Breeze puro) e `Plasma6-Blue` continuam no ISO como alternativas no seletor de temas (ambos também herdando a logo); painel inferior **não flutuante e opaco**. A WalOS Store resolve cada ícone pelo tema atual/`hicolor` e pelo ícone real do Flatpak (cache AppStream/exports, montado uma vez na carga — sem travar a interface), com reserva pela categoria do AppStream, em vez de ícone genérico de pasta; na abertura, a loja baixa para cache (`~/.cache/walos-store/icons`) os ícones reais dos apps do catálogo curado a partir do Flathub, para que programas ainda não instalados (LibreWolf, Falkon, Spotify...) apareçam com o ícone próprio. **AppImage**: dá para instalar pela WalOS Store (seção Instalados → “Instalar AppImage...”, copia para `~/Applications` e registra no menu) ou pelo helper `walos-appimage-install`; o suporte FUSE vem do pacote `fuse2`.
 - **Central de Jogos** (`walos-gaming-setup`): Steam, Lutris, GameMode,
   MangoHud, Goverlay, Wine CachyOS, Vulkan, gamescope, Heroic, Faugus,
@@ -259,7 +259,7 @@ efibootmgr -v
 
 ### Trocar logo e wallpaper
 
-1. Substitua `assets/src/logo.png` e/ou `assets/src/wallpaper.jpg`.
+1. Substitua `assets/src/logo.png`, `assets/src/wallpaper.jpg` (desktop/SDDM) e/ou `assets/src/grub-background.jpg` (fundo do GRUB/Syslinux).
 2. Rode:
 
 ```bash

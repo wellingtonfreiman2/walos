@@ -25,8 +25,10 @@ fi
 if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.walos.desktop 2>/dev/null || true
     kwriteconfig6 --file kdeglobals --group Icons --key Theme "Breeze Chameleon Light" 2>/dev/null || true
-    # Splash "Bem-Vindo" do WalOS, independente do tema aplicado acima
-    kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.walos.desktop 2>/dev/null || true
+    # Splash padrao do KDE (Breeze): o splash customizado "Bem-Vindo"
+    # (org.walos.desktop) travava a barra apos o login e o desktop nao
+    # abria; ele segue disponivel em Configuracoes > Tela de abertura.
+    kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.kde.breeze.desktop 2>/dev/null || true
 fi
 
 # Loja: abre ja nesta primeira sessao (boas-vindas) e, por padrao, em

@@ -25,7 +25,8 @@ AIROOTFS = ROOT / "iso" / "airootfs"
 LOGO_SRC = SRC / "logo.png"          # logo principal (branding/SDDM/Calamares)
 MENU_SRC = SRC / "logo-menu.png"     # logo do menu do KDE (fundo branco)
 ABOUT_SRC = SRC / "logo-about.jpg"   # logo grande do Sobre o sistema (fundo branco)
-WALL_SRC = SRC / "wallpaper.jpg"     # papel de parede
+WALL_SRC = SRC / "wallpaper.jpg"     # papel de parede (desktop/SDDM/LnF)
+GRUB_SRC = SRC / "grub-background.jpg"  # fundo dedicado do menu de boot (GRUB/Syslinux)
 
 SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512]
 
@@ -205,17 +206,21 @@ def sddm_theme(logo: Image.Image, wall: Image.Image) -> None:
     )
 
 
-def plymouth_theme(logo: Image.Image, wall: Image.Image) -> None:
-    # Tela de boot (Plymouth): wallpaper em tela cheia + logo.
-    # Os PNGs de dialogo (box/lock/entry/bullet/progress_*) vem do tema
-    # "script" upstream do Plymouth e sao versionados como estao.
+def plymouth_theme(menu: Image.Image) -> None:
+    # Tela de boot (Plymouth): tema two-step padrao (mesma engine C
+    # do "spinner"), fundo solido escuro + watermark WalOS. NAO usar
+    # o antigo tema "script" com PNG 1920x1080 em tela cheia no
+    # initramfs: travava a barra no fim do boot e nao entregava ao
+    # desktop. Os frames animation-*/throbber-* e os PNGs de dialogo
+    # (entry/lock/bullet/capslock/keyboard) vem do tema spinner do
+    # pacote plymouth e sao versionados como estao; aqui so geramos
+    # o watermark.png (logo branca do WalOS).
     theme = AIROOTFS / "usr/share/plymouth/themes/walos"
     theme.mkdir(parents=True, exist_ok=True)
-    fundo = wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
-    fundo = fundo.filter(ImageFilter.UnsharpMask(radius=2, percent=65, threshold=2))
-    fundo = ImageEnhance.Brightness(fundo).enhance(0.9)
-    fundo.save(theme / "background.png", "PNG", optimize=True)
-    write_png(square(logo, 256), theme / "logo.png")
+    canvas = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
+    logo = white_on_alpha(menu).resize((112, 112), Image.LANCZOS)
+    canvas.alpha_composite(logo, ((256 - 112) // 2, (128 - 112) // 2))
+    write_png(canvas, theme / "watermark.png")
 
 
 def splash_screen(menu: Image.Image) -> None:
@@ -228,18 +233,20 @@ def splash_screen(menu: Image.Image) -> None:
     write_png(square(white_on_alpha(menu), 512), out / "logo.png")
 
 
-def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
-    """Menus de boot com arte WalOS:
-    - BIOS (Syslinux): iso/syslinux/splash.png (1024x768, wallpaper
+def boot_menu_assets(menu: Image.Image, grub_wall: Image.Image) -> None:
+    """Menus de boot com arte WalOS (fundo dedicado grub-background.jpg):
+    - BIOS (Syslinux): iso/syslinux/splash.png (640x480, fundo
       escurecido + logo branca no topo; o mkarchiso copia esse nome exato)
     - UEFI (GRUB) e GRUB do sistema instalado: themes/walos com
-      background.png (wallpaper) + logo.png (branca) usados pelo theme.txt
+      background.png (fundo do boot) + logo.png (branca) p/ o theme.txt.
+      As fontes dejavu_*.pf2 do tema sao versionadas como estao (nao
+      sao geradas aqui): ver theme.txt e /etc/grub.d/99-walos-fonts.
     """
     branco = white_on_alpha(menu)
 
     # --- Syslinux (BIOS): vesamenu usa modo 640x480 ---
     W, H = 640, 480
-    orig = wall.convert("RGB")
+    orig = grub_wall.convert("RGB")
     cw = int(orig.size[1] * W / H)  # corte central 4:3
     x0 = (orig.size[0] - cw) // 2
     bg = orig.crop((x0, 0, x0 + cw, orig.size[1])).resize((W, H), Image.LANCZOS)
@@ -254,7 +261,7 @@ def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
     # --- GRUB (UEFI da ISO + sistema instalado) ---
     # Fundo escurecido para o menu/logo terem contraste; logo em 256px
     # (tamanho nativo que o componente image do GRUB exibe).
-    fundo = wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    fundo = grub_wall.convert("RGB").resize((1920, 1080), Image.LANCZOS)
     fundo = fundo.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
     fundo = ImageEnhance.Brightness(fundo).enhance(0.55)
     logo_grub = branco.resize((256, 256), Image.LANCZOS)
@@ -269,21 +276,30 @@ def boot_menu_assets(menu: Image.Image, wall: Image.Image) -> None:
 
 
 def _sel_tiles(base: Path) -> None:
-    """Pixmaps do item selecionado do boot_menu do GRUB (estilo box 9-slice)."""
+    """Pixmaps do item selecionado do boot_menu do GRUB (estilo box 9-slice).
+
+    Tiles PEQUENOS (4px): a caixa selecionada mede
+    item_height + tile_n + tile_s e o passo entre itens mede
+    item_height + item_spacing - tile. Com tiles de 16px a caixa
+    (item_height+32) cobria o texto do item seguinte (bug do seletor
+    invadindo as opcoes, reproduzido em QEMU). Com 4px: caixa =
+    36+8 = 44px e passo = 36+16-4 = 48px (ver theme.txt).
+    """
     from PIL import ImageDraw
 
     box = Image.new("RGBA", (480, 56), (0, 0, 0, 0))
-    ImageDraw.Draw(box).rounded_rectangle([0, 0, 479, 55], radius=12, fill=(24, 78, 140, 235))
+    ImageDraw.Draw(box).rounded_rectangle([0, 0, 479, 55], radius=3, fill=(24, 78, 140, 235))
+    t = 4
     tiles = {
-        "sel_nw.png": box.crop((0, 0, 16, 16)),
-        "sel_n.png": box.crop((100, 0, 116, 16)),
-        "sel_ne.png": box.crop((464, 0, 480, 16)),
-        "sel_w.png": box.crop((0, 20, 16, 36)),
-        "sel_c.png": box.crop((232, 20, 248, 36)),
-        "sel_e.png": box.crop((464, 20, 480, 36)),
-        "sel_sw.png": box.crop((0, 40, 16, 56)),
-        "sel_s.png": box.crop((100, 40, 116, 56)),
-        "sel_se.png": box.crop((464, 40, 480, 56)),
+        "sel_nw.png": box.crop((0, 0, t, t)),
+        "sel_n.png": box.crop((100, 0, 100 + t, t)),
+        "sel_ne.png": box.crop((480 - t, 0, 480, t)),
+        "sel_w.png": box.crop((0, 26, t, 26 + t)),
+        "sel_c.png": box.crop((232, 26, 232 + t, 26 + t)),
+        "sel_e.png": box.crop((480 - t, 26, 480, 26 + t)),
+        "sel_sw.png": box.crop((0, 56 - t, t, 56)),
+        "sel_s.png": box.crop((100, 56 - t, 100 + t, 56)),
+        "sel_se.png": box.crop((480 - t, 56 - t, 480, 56)),
     }
     for name, tile in tiles.items():
         tile.save(base / name, "PNG", optimize=True)
@@ -303,23 +319,24 @@ def installer_icon(logo: Image.Image) -> None:
 
 
 def main() -> None:
-    for p in (LOGO_SRC, MENU_SRC, ABOUT_SRC, WALL_SRC):
+    for p in (LOGO_SRC, MENU_SRC, ABOUT_SRC, WALL_SRC, GRUB_SRC):
         if not p.exists():
             raise SystemExit(f"asset ausente: {p}")
 
     logo = load_rgb(LOGO_SRC)
     menu = menu_master(MENU_SRC)
     wall = load_rgb(WALL_SRC)
+    grub_wall = load_rgb(GRUB_SRC)
 
     icon_theme(logo, menu)
     wallpapers(wall)
     lookandfeel(wall)
     calamares_branding(logo, wall)
     sddm_theme(logo, wall)
-    plymouth_theme(logo, wall)
+    plymouth_theme(menu)
     splash_screen(menu)
     about_logo()
-    boot_menu_assets(menu, wall)
+    boot_menu_assets(menu, grub_wall)
     store_assets(menu)
     installer_icon(logo)
 

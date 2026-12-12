@@ -46,6 +46,11 @@ REQUIRED=(
     iso/grub/themes/walos/theme.txt
     iso/grub/themes/walos/background.png
     iso/grub/themes/walos/logo.png
+    iso/grub/themes/walos/dejavu_14.pf2
+    iso/airootfs/usr/share/grub/themes/walos/dejavu_bold_14.pf2
+    iso/airootfs/etc/grub.d/99-walos-fonts
+    assets/src/grub-background.jpg
+    assets/src/wallpaper.jpg
     iso/airootfs/usr/share/grub/themes/walos/theme.txt
     iso/airootfs/usr/share/icons/Plasma6-Blue/index.theme
     iso/airootfs/usr/share/icons/Plasma6-Blue/scalable/places/folder-home.svg
@@ -71,9 +76,8 @@ REQUIRED=(
     iso/airootfs/usr/share/sddm/themes/walos/Main.qml
     iso/airootfs/usr/share/sddm/themes/walos/theme.conf
     iso/airootfs/usr/share/plymouth/themes/walos/walos.plymouth
-    iso/airootfs/usr/share/plymouth/themes/walos/walos.script
-    iso/airootfs/usr/share/plymouth/themes/walos/background.png
-    iso/airootfs/usr/share/plymouth/themes/walos/logo.png
+    iso/airootfs/usr/share/plymouth/themes/walos/watermark.png
+    iso/airootfs/usr/share/plymouth/themes/walos/animation-0001.png
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml
     iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/images/logo.png
     assets/src/logo-menu.png
@@ -221,12 +225,15 @@ grep -q 'splash' iso/profiledef.sh \
     || fail "splash ausente no profiledef.sh"
 
 grep -q 'plymouth-set-default-theme walos' iso/airootfs/root/customize_airootfs.sh \
-    && pass "tema plymouth padrao definido no customize" \
-    || fail "tema padrao do plymouth nao definido no customize"
+    && grep -q 'plymouth-set-default-theme walos' iso/airootfs/usr/local/bin/walos-finalize \
+    && grep -q '^ModuleName=two-step' iso/airootfs/usr/share/plymouth/themes/walos/walos.plymouth \
+    && pass "tema plymouth walos two-step padrao (live e instalado)" \
+    || fail "tema plymouth fora do two-step padrao (script travava o boot)"
 
-grep -q 'Theme=org.walos.desktop' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
-    && pass "splash Bem-Vindo selecionado no defaults" \
-    || fail "ksplashrc nao aponta para o splash WalOS"
+grep -q 'Theme=org.kde.breeze.desktop' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
+    && grep -q 'Theme org.kde.breeze.desktop' iso/airootfs/usr/local/bin/walos-first-login \
+    && pass "splash padrao KDE/Breeze (customizado travava pos-login)" \
+    || fail "ksplash nao aponta para o splash padrao KDE/Breeze"
 
 grep -q 'Bem-Vindo' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/splash/Splash.qml \
     && pass "Splash.qml com texto Bem-Vindo" \
@@ -303,12 +310,31 @@ grep -q 'setAutostart' iso/airootfs/usr/local/bin/walos-store \
     || fail "botao de autostart ausente na loja"
 
 grep -q 'gfxmode=1280x720' iso/grub/grub.cfg \
-    && pass "GRUB com gfxmode fixo (layout previsivel)" \
-    || fail "grub.cfg sem gfxmode fixo"
+    && grep -q 'GRUB_GFXMODE=1280x720' iso/airootfs/usr/local/bin/walos-finalize \
+    && pass "GRUB com gfxmode fixo (ISO e instalado, layout previsivel)" \
+    || fail "GRUB sem gfxmode fixo na ISO ou no instalado"
 
-grep -q 'progress_bar.image = progress_bar.original_image' iso/airootfs/usr/share/plymouth/themes/walos/walos.script \
-    && pass "Plymouth com progress_bar inicializada" \
-    || fail "Plymouth sem inicializar progress_bar.image"
+grep -q 'item_height = 36' iso/grub/themes/walos/theme.txt \
+    && grep -q 'item_spacing = 16' iso/grub/themes/walos/theme.txt \
+    && grep -q 'DejaVu Sans Bold 14' iso/grub/themes/walos/theme.txt \
+    && pass "GRUB: geometria do seletor e fontes DejaVu do tema" \
+    || fail "theme.txt fora da geometria/fontes validadas no QEMU"
+
+grep -q 'dejavu_bold_14.pf2' iso/grub/grub.cfg \
+    && grep -q '99-walos-fonts..="0:0:755"' iso/profiledef.sh \
+    && [ -x iso/airootfs/etc/grub.d/99-walos-fonts ] \
+    && grep -q 'GRUB_FONT="/boot/grub/themes/walos/dejavu_14.pf2"' iso/airootfs/usr/local/bin/walos-finalize \
+    && pass "GRUB: fontes pf2 carregadas na ISO e no instalado" \
+    || fail "fontes DejaVu do GRUB nao carregadas (ISO ou instalado)"
+
+[ -f assets/src/grub-background.jpg ] && [ -f assets/src/wallpaper.jpg ] \
+    && pass "imagens fonte do desktop e do fundo do GRUB presentes" \
+    || fail "wallpaper.jpg/grub-background.jpg ausente em assets/src"
+
+[ ! -e iso/airootfs/usr/share/plymouth/themes/walos/walos.script ] \
+    && [ ! -e iso/airootfs/usr/share/plymouth/themes/walos/background.png ] \
+    && pass "Plymouth sem script/PNG de tela cheia (causa do travamento)" \
+    || fail "tema Plymouth script antigo ainda presente"
 
 grep -q 'UnsharpMask' tools/make-assets.py \
     && pass "fundos gerados com nitidez (UnsharpMask)" \
