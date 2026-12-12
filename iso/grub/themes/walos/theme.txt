@@ -1,59 +1,53 @@
 # WalOS - tema do menu de boot (GRUB)
-# Fundo: assets/src/grub-background.jpg escurecido (make-assets.py).
+# Fundo: assets/src/grub-background.jpg escurecido (make-assets.py);
+# a arte ja traz a logo WalOS ao centro (sem logo duplicada no canto).
 # Fontes DejaVu reais (dejavu_*.pf2 neste diretorio, carregadas pelo
 # grub.cfg da ISO e pelo /etc/grub.d/99-walos-fonts no instalado);
 # "Sans ..." nao existe no unicode.pf2 e caia em fonte generica.
+# gfxmode prioriza a resolucao nativa (1920x1080) para nao esticar
+# 720p no painel (fonte pixelada); tamanhos pensados para 1080p e
+# aceitaveis ate 800x600.
 #
 # Geometria do seletor (medida bootando o tema): a caixa do item
-# selecionado mede item_height + altura dos tiles sel_n/sel_s e o
-# passo entre itens mede item_height + item_spacing - altura do
-# tile. Com tiles de 16px e spacing 10 a caixa (72px) cobria o item
-# seguinte. Tiles de 4px e spacing maior que item_height evitam a
-# invasao: caixa = 36+8 = 44px, passo = 36+16-4 = 48px.
+# selecionado mede item_height + altura dos tiles sel_n/sel_s (4+4)
+# e o passo entre itens mede item_height + item_spacing - tile.
+# Caixa = 44+8 = 52px; passo = 44+20-4 = 60px (sem invadir o texto).
 
 title-text: ""
 desktop-image: "background.png"
 desktop-color: "#10171f"
 terminal-font: "DejaVu Sans Regular 14"
 
-+ image {
-    left = 100%-84
-    top = 3%
-    width = 64
-    height = 64
-    file = "logo.png"
-}
-
 + label {
-    left = 50%-300
-    top = 12%
-    width = 600
+    left = 50%-380
+    top = 11%
+    width = 760
     align = "center"
-    font = "DejaVu Sans Regular 12"
+    font = "DejaVu Sans Regular 14"
     color = "#cfd8e3"
     text = "Selecione uma opcao:"
 }
 
 + boot_menu {
-    left = 50%-320
-    top = 20%
-    width = 640
-    item_font = "DejaVu Sans Regular 14"
+    left = 50%-380
+    top = 19%
+    width = 760
+    item_font = "DejaVu Sans Regular 18"
     item_color = "#dfe7ef"
-    selected_item_font = "DejaVu Sans Bold 14"
+    selected_item_font = "DejaVu Sans Bold 18"
     selected_item_color = "#ffffff"
     selected_item_pixmap_style = "sel_*.png"
-    item_height = 36
-    item_padding = 10
-    item_spacing = 16
+    item_height = 44
+    item_padding = 12
+    item_spacing = 20
 }
 
 + label {
-    left = 50%-250
-    top = 92%
-    width = 500
+    left = 50%-380
+    top = 93%
+    width = 760
     align = "center"
-    font = "DejaVu Sans Regular 12"
+    font = "DejaVu Sans Regular 14"
     color = "#9fb2c8"
     text = "Enter: iniciar   -   setas do teclado: selecionar"
 }

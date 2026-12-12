@@ -23,7 +23,7 @@ airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M'
 bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
 
 # Parametros de kernel usados nos menus de boot da midia live
-kernel_params_x86_64="quiet splash nowatchdog nvidia_drm.modeset=1"
+kernel_params_x86_64="nowatchdog nvidia_drm.modeset=1 nvidia_drm.fbdev=1"
 
 file_permissions=(
   ["/root"]="0:0:750"

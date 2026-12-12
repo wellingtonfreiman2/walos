@@ -163,10 +163,12 @@ fi
 # script nem PNG 1920x1080 em tela cheia no initramfs). O antigo
 # tema script travava no fim do boot — a barra parava e o desktop
 # nao abria (handover Plymouth -> SDDM/Plasma).
-# Regenera o initramfs do live para embutir o tema (o mkinitcpio do
-# pacstrap roda antes deste ajuste). No sistema instalado,
-# walos-finalize define o mesmo tema e roda mkinitcpio -P.
-log "Configurando tema de boot Plymouth (walos two-step)..."
+# O live NAO usa Plymouth no initramfs (padrao CachyOS Live: sem
+# hook plymouth em archiso.conf — travava no hardware NVIDIA);
+# o tema abaixo vale para o sistema instalado, que herda este
+# plymouthd.conf via unpackfs. walos-finalize redefine o mesmo
+# tema no alvo e roda mkinitcpio -P (com hook plymouth + NVIDIA).
+log "Configurando tema de boot Plymouth do instalado (walos two-step)..."
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme walos || true
 fi

@@ -283,7 +283,7 @@ def _sel_tiles(base: Path) -> None:
     item_height + item_spacing - tile. Com tiles de 16px a caixa
     (item_height+32) cobria o texto do item seguinte (bug do seletor
     invadindo as opcoes, reproduzido em QEMU). Com 4px: caixa =
-    36+8 = 44px e passo = 36+16-4 = 48px (ver theme.txt).
+    44+8 = 52px e passo = 44+20-4 = 60px (ver theme.txt).
     """
     from PIL import ImageDraw
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # WalOS - carrega as fontes do tema GRUB no sistema instalado.
-# O grub-mkconfig (00_header) carrega apenas GRUB_FONT (dejavu_14,
+# O grub-mkconfig (00_header) carrega apenas GRUB_FONT (dejavu_18,
 # ver walos-finalize); este script adiciona os outros tamanhos que
-# o theme.txt usa (rotulos 12 e item selecionado Bold 14) para o
+# o theme.txt usa (rotulos 14 e item selecionado Bold 18) para o
 # menu nao cair na fonte generica do unicode.pf2.
 cat <<'EOF'
-if loadfont ($root)/boot/grub/themes/walos/dejavu_12.pf2; then
+if loadfont ($root)/boot/grub/themes/walos/dejavu_14.pf2; then
   true
 fi
-if loadfont ($root)/boot/grub/themes/walos/dejavu_bold_14.pf2; then
+if loadfont ($root)/boot/grub/themes/walos/dejavu_bold_18.pf2; then
   true
 fi
 EOF

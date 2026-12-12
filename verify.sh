@@ -47,7 +47,7 @@ REQUIRED=(
     iso/grub/themes/walos/background.png
     iso/grub/themes/walos/logo.png
     iso/grub/themes/walos/dejavu_14.pf2
-    iso/airootfs/usr/share/grub/themes/walos/dejavu_bold_14.pf2
+    iso/airootfs/usr/share/grub/themes/walos/dejavu_bold_18.pf2
     iso/airootfs/etc/grub.d/99-walos-fonts
     assets/src/grub-background.jpg
     assets/src/wallpaper.jpg
@@ -212,22 +212,23 @@ grep -q '^plymouth$' iso/packages.x86_64 \
     && pass "plymouth no packages.x86_64" \
     || fail "plymouth ausente em packages.x86_64"
 
-grep -q 'plymouth' iso/airootfs/etc/mkinitcpio.conf.d/archiso.conf \
-    && pass "hook plymouth no mkinitcpio do live" \
-    || fail "hook plymouth ausente no live"
+! grep '^HOOKS=' iso/airootfs/etc/mkinitcpio.conf.d/archiso.conf | grep -q 'plymouth' \
+    && pass "live sem hook plymouth no initramfs (padrao CachyOS Live)" \
+    || fail "plymouth no initramfs do live (travava no hardware NVIDIA)"
 
 grep -q 'plymouth' iso/airootfs/usr/local/share/walos/files/mkinitcpio.conf \
     && pass "hook plymouth no mkinitcpio do sistema instalado" \
     || fail "hook plymouth ausente no sistema instalado"
 
-grep -q 'splash' iso/profiledef.sh \
-    && pass "parametro splash no boot live" \
-    || fail "splash ausente no profiledef.sh"
+! grep '^kernel_params' iso/profiledef.sh | grep -q 'splash' \
+    && grep -q 'nvidia_drm.fbdev=1' iso/profiledef.sh \
+    && pass "live sem splash/quiet, com params NVIDIA modernos" \
+    || fail "kernel_params do live com splash ou sem fbdev"
 
 grep -q 'plymouth-set-default-theme walos' iso/airootfs/root/customize_airootfs.sh \
     && grep -q 'plymouth-set-default-theme walos' iso/airootfs/usr/local/bin/walos-finalize \
     && grep -q '^ModuleName=two-step' iso/airootfs/usr/share/plymouth/themes/walos/walos.plymouth \
-    && pass "tema plymouth walos two-step padrao (live e instalado)" \
+    && pass "tema plymouth walos two-step padrao (instalado; live sem Plymouth)" \
     || fail "tema plymouth fora do two-step padrao (script travava o boot)"
 
 grep -q 'Theme=org.kde.breeze.desktop' iso/airootfs/usr/share/plasma/look-and-feel/org.walos.desktop/contents/defaults \
@@ -309,23 +310,30 @@ grep -q 'setAutostart' iso/airootfs/usr/local/bin/walos-store \
     && pass "loja com botao de iniciar com o sistema" \
     || fail "botao de autostart ausente na loja"
 
-grep -q 'gfxmode=1280x720' iso/grub/grub.cfg \
-    && grep -q 'GRUB_GFXMODE=1280x720' iso/airootfs/usr/local/bin/walos-finalize \
+grep -q 'gfxmode=1920x1080' iso/grub/grub.cfg \
+    && grep -q 'GRUB_GFXMODE=1920x1080' iso/airootfs/usr/local/bin/walos-finalize \
     && pass "GRUB com gfxmode fixo (ISO e instalado, layout previsivel)" \
     || fail "GRUB sem gfxmode fixo na ISO ou no instalado"
 
-grep -q 'item_height = 36' iso/grub/themes/walos/theme.txt \
-    && grep -q 'item_spacing = 16' iso/grub/themes/walos/theme.txt \
-    && grep -q 'DejaVu Sans Bold 14' iso/grub/themes/walos/theme.txt \
-    && pass "GRUB: geometria do seletor e fontes DejaVu do tema" \
+grep -q 'item_height = 44' iso/grub/themes/walos/theme.txt \
+    && grep -q 'item_spacing = 20' iso/grub/themes/walos/theme.txt \
+    && grep -q 'DejaVu Sans Bold 18' iso/grub/themes/walos/theme.txt \
+    && ! grep -q 'logo.png' iso/grub/themes/walos/theme.txt \
+    && pass "GRUB: geometria do seletor, fontes DejaVu e sem logo duplicada" \
     || fail "theme.txt fora da geometria/fontes validadas no QEMU"
 
-grep -q 'dejavu_bold_14.pf2' iso/grub/grub.cfg \
+grep -q 'dejavu_bold_18.pf2' iso/grub/grub.cfg \
     && grep -q '99-walos-fonts..="0:0:755"' iso/profiledef.sh \
     && [ -x iso/airootfs/etc/grub.d/99-walos-fonts ] \
-    && grep -q 'GRUB_FONT="/boot/grub/themes/walos/dejavu_14.pf2"' iso/airootfs/usr/local/bin/walos-finalize \
+    && grep -q 'GRUB_FONT="/boot/grub/themes/walos/dejavu_18.pf2"' iso/airootfs/usr/local/bin/walos-finalize \
     && pass "GRUB: fontes pf2 carregadas na ISO e no instalado" \
     || fail "fontes DejaVu do GRUB nao carregadas (ISO ou instalado)"
+
+grep -q 'module_blacklist=nvidia' iso/grub/grub.cfg \
+    && grep -q 'module_blacklist=nvidia' iso/syslinux/archiso_sys-linux.cfg \
+    && grep -q 'nvidia_drm.fbdev=1' iso/airootfs/usr/local/bin/walos-finalize \
+    && pass "fallback live blacklist NVIDIA; instalado com fbdev=1" \
+    || fail "fallback live/instalado sem os params NVIDIA do CachyOS"
 
 [ -f assets/src/grub-background.jpg ] && [ -f assets/src/wallpaper.jpg ] \
     && pass "imagens fonte do desktop e do fundo do GRUB presentes" \
